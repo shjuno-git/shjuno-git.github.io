@@ -83,6 +83,7 @@ function fit(why) {
   if (why) { log.unshift(why + ' 箱' + Math.round(box.height) + ' vv' + Math.round(vvh)); log = log.slice(0, 4); }
   const r = stage.getBoundingClientRect();
   $('info').textContent =
+    `【テストページ 版2】\n` +
     `アプリ内ブラウザ判定: ${INAPP ? 'はい' : 'いいえ'}\n` +
     `inner: ${innerWidth} x ${innerHeight}\n` +
     `visualViewport: ${vv ? Math.round(vv.width) + ' x ' + Math.round(vv.height) + ' (上ずれ ' + Math.round(vv.offsetTop) + ')' : 'なし'}\n` +
