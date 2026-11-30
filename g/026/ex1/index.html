@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- Google tag (gtag.js) 本編と同じプロパティ -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-X7H2CH0FBF"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { dataLayer.push(arguments); }
+  gtag('js', new Date());
+  gtag('config', 'G-X7H2CH0FBF');
+</script>
 <title>イキモンメーカー ～ワシが決めた！～</title>
 <meta name="description" content="4つのつまみを動かして、キミだけの相棒イキモンをつくろう。「ワシが決めた！」のオマケツール。">
 <meta name="twitter:site" content="@kshukshu777">
@@ -56,12 +64,20 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .btn{flex:1;height:40px;border-radius:20px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:bold 13px sans-serif;cursor:pointer;box-shadow:0 3px 0 rgba(59,42,34,.3);white-space:nowrap;padding:0 4px}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(59,42,34,.3)}
 .btn.main{background:var(--orange);color:#fff;border-color:#a0501c}
-.btn.x{height:38px;background:#222;color:#fff;border-color:#000}
+.btn.save{height:38px;background:var(--orange);color:#fff;border-color:#a0501c}
+/* 画像を保存ダイアログ（本編の share.js と同じ作り：長押しで保存＋共有シート） */
+#sv{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;background:rgba(30,22,16,.82);touch-action:auto;font-family:sans-serif}
+#sv.on{display:flex}
+#sv img{display:block;max-width:min(340px,88vw);max-height:66vh;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.45);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
+#sv .hint{color:#fff8e0;font-weight:bold;font-size:15px;text-align:center;line-height:1.5}
+#sv .hint small{display:block;font-size:12px;font-weight:normal;opacity:.8}
+#sv button{width:min(320px,86vw);height:46px;border-radius:23px;border:2px solid #3b2a22;font:bold 16px sans-serif;cursor:pointer}
+#sv .share{background:#f08a3c;color:#fff;border-color:#a0501c}
+#sv .close{background:transparent;color:#fff8e0;border-color:#fff8e0;height:38px;font-size:14px}
 /* ここまでがイキモンをいじる部分（角丸四角でそろえる）。下は点線で区切って丸いボタン */
 .rnd{flex:none;height:38px;border:2px solid var(--ink);border-radius:12px;background:#fff3c4;color:var(--ink);font:bold 15px sans-serif;cursor:pointer}
 .rnd:active{background:#ffe08a}
 .bottom{flex:none;display:flex;gap:8px;margin-top:auto;padding-top:8px;border-top:2px dashed rgba(59,42,34,.4)}
-.btn.x{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .btn.play{height:38px;display:flex;align-items:center;justify-content:center;text-decoration:none;background:#7cc36b;color:#fff;border-color:#3d7a2e}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(30,22,16,.9);color:#fff8e0;padding:10px 18px;border-radius:20px;font:bold 14px sans-serif;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;white-space:nowrap}
 #toast.on{opacity:1}
@@ -83,8 +99,14 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
   <div class="species" id="species"></div>
   <div class="bottom">
     <a class="btn play" id="play" href="https://shjuno-git.github.io/g/026/v1/" target="_blank" rel="noopener"></a>
-    <a class="btn x" id="post" href="https://x.com/intent/post" target="_blank" rel="noopener"></a>
+    <button class="btn save" id="save" type="button"></button>
   </div>
+</div>
+<div id="sv" role="dialog">
+  <img id="svImg" alt="">
+  <div class="hint"><span id="svHint"></span><small id="svHintSub"></small></div>
+  <button class="share" id="svShare" type="button"></button>
+  <button class="close" id="svClose" type="button"></button>
 </div>
 <div id="toast"></div>
 <script>
@@ -2161,19 +2183,19 @@ const TX = {
     pageTitle: 'イキモンメーカー ～ワシが決めた！～',
     title: 'イキモンメーカー', sub: '「ワシが決めた！」の相棒イキモンを つくれるぞ',
     pers: 'せいかく（スライドで見た目が変わる）', sp: 'しゅぞく',
-    gold: '✨\nキンイロ', rnd: '🎲 おまかせで変更', post: '𝕏 でポスト',
-    copied: 'リンクをコピーしたぞ', copyFail: 'コピーできなかった…', play: '▶ 診断ゲームであそぶ',
-    credit: 'ワシが決めた！～トーシロ博士の相棒イキモン診断～ の見た目調整ツール',
-    postFmt: (name, no, url) => `イキモンメーカーで「${name}」（図鑑No.${no}）に出会った！\n君だけの相棒イキモンを つくってみよう\n#ワシが決めた #イキモンメーカー\n${url}`,
+    gold: '✨\nキンイロ', rnd: '🎲 おまかせで変更', save: '💾 画像を保存', play: '▶ 診断ゲームであそぶ',
+    svAria: '画像を保存', svAlt: 'イキモンの画像', svHint: '画像を長押しして保存してね', svHintSub: 'パソコンなら 右クリック →「名前を付けて画像を保存」',
+    svShare: '共有・写真に保存', svClose: 'とじる', svDone: '共有したぞ！', svFail: '画像を作れなかった…',
+    card: 'イキモンメーカー ～ワシが決めた！～', dexLabel: '図鑑',
   },
   en: {
     pageTitle: 'Critter Maker ~ I Choose For You! ~',
     title: 'Critter Maker', sub: 'Build your own buddy critter from "I Choose For You!"',
     pers: 'Personality (slide to change the look)', sp: 'Species',
-    gold: '✨\nGolden', rnd: '🎲 Randomize', post: '𝕏 Post',
-    copied: 'Link copied!', copyFail: "Couldn't copy...", play: '▶ Play the quiz',
-    credit: 'Look-tuning tool from "I Choose For You! ~ Prof. Noak\'s Buddy Critter Quiz ~"',
-    postFmt: (name, no, url) => `I met "${name}" (Dex No.${no}) in Critter Maker!\nBuild your own buddy critter\n#IChooseForYou #CritterMaker\n${url}`,
+    gold: '✨\nGolden', rnd: '🎲 Randomize', save: '💾 Save image', play: '▶ Play the quiz',
+    svAria: 'Save image', svAlt: 'Critter image', svHint: 'Long-press the image to save it', svHintSub: 'On a computer: right-click → "Save image as"',
+    svShare: 'Share / Save to Photos', svClose: 'Close', svDone: 'Shared!', svFail: "Couldn't make the image...",
+    card: 'Critter Maker ~ I Choose For You! ~', dexLabel: 'Dex',
   },
 };
 const tx = k => TX[lang][k];
@@ -2232,7 +2254,7 @@ function applyTexts(){
   document.title = tx('pageTitle');
   $('ttl').innerHTML = tx('title') + '<small>' + tx('sub') + '</small>';
   $('rnd').textContent = tx('rnd'); $('gold').textContent = tx('gold');
-  $('post').textContent = tx('post');
+  $('save').textContent = tx('save');
   $('play').textContent = tx('play');
   document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('on', b.dataset.l === lang));
   buildAxes(); buildSpecies(); changed(true);
@@ -2247,7 +2269,7 @@ function changed(noUrl){
   $('stage').classList.toggle('gold', st.gold);
   $('gold').classList.toggle('on', st.gold);
   sliders.forEach((s, i) => { s.lo.classList.toggle('hi', st.ax[i] < 0.5); s.hi.classList.toggle('hi', st.ax[i] > 0.5); });
-  thumbsDirty = true; updatePostLink();
+  thumbsDirty = true;
   if (!noUrl) syncUrl();
 }
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2264,9 +2286,72 @@ document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { setLa
 
 let toastT = 0;
 function toast(s){ const el = $('toast'); el.textContent = s; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 1800); }
-async function copyText(s){ try { await navigator.clipboard.writeText(s); return true; } catch (e) { return false; } }
-// X の投稿は本物のリンク(<a>)にする: window.open が使えない環境(アーティファクトなど)でも開ける
-function updatePostLink(){ $('post').href = 'https://x.com/intent/post?text=' + encodeURIComponent(tx('postFmt')(nameStr(), dexStr(), shareUrl())); }
+
+// ---- 画像を保存：図鑑カード風の 720×900 の画像を作り、大きく出して「長押しで保存」（共有シートが使えれば写真にも） ----
+const FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif';
+function makeImage(){
+  const IW = 720, IH = 900, c = document.createElement('canvas'); c.width = IW; c.height = IH;
+  const x = c.getContext('2d'), gold = st.gold, INK = '#3b2a22';
+  const bg = x.createLinearGradient(0, 0, 0, IH);
+  if (gold){ bg.addColorStop(0, '#fff6c4'); bg.addColorStop(1, '#f6cd55'); } else { bg.addColorStop(0, '#9bd3e8'); bg.addColorStop(0.7, '#d9efc4'); bg.addColorStop(1, '#b9d98f'); }
+  x.fillStyle = bg; x.fillRect(0, 0, IW, IH);
+  // カード
+  x.fillStyle = 'rgba(59,42,34,.25)'; x.beginPath(); x.roundRect(36, 44, IW - 72, IH - 110, 34); x.fill();
+  x.fillStyle = gold ? '#fffbe6' : '#fffdf6'; x.strokeStyle = gold ? '#d9a21b' : INK; x.lineWidth = 7;
+  x.beginPath(); x.roundRect(36, 36, IW - 72, IH - 110, 34); x.fill(); x.stroke();
+  // 舞台の光
+  const cx = IW / 2, cy = 352, gl = x.createRadialGradient(cx, cy + 40, 20, cx, cy + 40, 290);
+  gl.addColorStop(0, gold ? 'rgba(255,220,90,.9)' : 'rgba(255,240,200,.95)'); gl.addColorStop(1, 'rgba(255,240,200,0)');
+  x.fillStyle = gl; x.fillRect(40, 40, IW - 80, 600);
+  drawCreature(x, st.sp, cx, cy, 162, st.ax, gold, 0.6);
+  // 図鑑No.
+  const no = tx('dexLabel') + ' No.' + dexStr();
+  x.font = `bold 30px ${FONT}`; const nw = x.measureText(no).width + 36;
+  x.fillStyle = gold ? '#fff3c4' : '#fffdf6'; x.strokeStyle = gold ? '#d9a21b' : 'rgba(59,42,34,.45)'; x.lineWidth = 3;
+  x.beginPath(); x.roundRect(64, 64, nw, 50, 25); x.fill(); x.stroke();
+  x.fillStyle = gold ? '#9a6a00' : 'rgba(59,42,34,.85)'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(no, 82, 90);
+  // 区切りの点線と名前（2行）
+  x.strokeStyle = 'rgba(59,42,34,.2)'; x.lineWidth = 3; x.setLineDash([10, 8]); x.beginPath(); x.moveTo(70, 590); x.lineTo(IW - 70, 590); x.stroke(); x.setLineDash([]);
+  const p = nameOf(), j = i18n('nameJoin'), lines = [p[0] + j + p[1], p[2] + j + p[3]];
+  let fs = 56; x.font = `bold ${fs}px ${FONT}`;
+  while (fs > 26 && Math.max(...lines.map(s => x.measureText(s).width)) > IW - 140){ fs -= 2; x.font = `bold ${fs}px ${FONT}`; }
+  x.fillStyle = gold ? '#b07800' : INK; x.textAlign = 'center';
+  lines.forEach((s, i) => x.fillText(s, cx, 650 + i * fs * 1.25));
+  // せいかく（寄っているほうの言葉）を4つの札で
+  const tags = i18n('axes').map((pl, i) => pl[st.ax[i] < 0.5 ? 0 : 1]);
+  x.font = `bold 24px ${FONT}`;
+  const tw = tags.map(s => x.measureText(s).width + 30), tot = tw.reduce((a, b) => a + b, 0) + 12 * 3;
+  let tx0 = cx - tot / 2;
+  tags.forEach((s, i) => {
+    x.fillStyle = '#ffe9d2'; x.strokeStyle = '#f08a3c'; x.lineWidth = 2.5; x.beginPath(); x.roundRect(tx0, 762, tw[i], 42, 21); x.fill(); x.stroke();
+    x.fillStyle = '#b4561a'; x.fillText(s, tx0 + tw[i] / 2, 784); tx0 += tw[i] + 12;
+  });
+  // 下：どこで作ったか
+  x.fillStyle = gold ? '#5a3c00' : INK; x.font = `bold 24px ${FONT}`; x.fillText(tx('card'), cx, IH - 40);
+  return c;
+}
+let svFile = null;
+function svClose(){ $('sv').classList.remove('on'); }
+$('svClose').onclick = svClose;
+$('sv').addEventListener('click', e => { if (e.target === $('sv')) svClose(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') svClose(); });
+function canShare(f){ try { return !!(navigator.canShare && navigator.share && navigator.canShare({ files: [f] })); } catch (e) { return false; } }
+$('svShare').onclick = async () => {
+  try { await navigator.share({ files: [svFile] }); svClose(); toast(tx('svDone')); } // クリックの中で すぐ呼ぶ
+  catch (e) { if (e && e.name === 'AbortError') return; $('svShare').style.display = 'none'; }
+};
+$('save').onclick = async () => {
+  const c = makeImage(), url = c.toDataURL('image/png'); // data URL のほうが iPhone の長押し保存が安定
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  if (!blob){ toast(tx('svFail')); return; }
+  try { svFile = new File([blob], 'ikimon_maker_' + dexStr() + '.png', { type: 'image/png' }); } catch (e) { svFile = null; }
+  $('sv').setAttribute('aria-label', tx('svAria')); $('svImg').alt = tx('svAlt');
+  $('svHint').textContent = tx('svHint'); $('svHintSub').textContent = tx('svHintSub');
+  $('svShare').textContent = tx('svShare'); $('svClose').textContent = tx('svClose');
+  $('svShare').style.display = svFile && canShare(svFile) ? '' : 'none';
+  $('svImg').src = url; $('sv').classList.add('on');
+  try { if (window.gtag) gtag('event', 'maker_save_image', { species: st.sp, dex: dexStr(), gold: st.gold }); } catch (e) {}
+};
 
 // ---- 描画ループ ----
 const cv = $('cv'), g = cv.getContext('2d');
