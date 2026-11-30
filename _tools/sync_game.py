@@ -22,6 +22,11 @@ GAMES = {
         # （kshukshu.com 側はキー名 = フォルダ名）
         "dest": ["g/022/v1"],
     },
+    # オマケ・派生物は本編と同じ作品番号の下に ex<連番> で置く（/g/NNN/exN/）
+    "ikimon-ex1": {  # イキモンメーカー（26.ikimon のオマケ）
+        "src": KSHUKSHU / "26.ikimon" / "maker" / "index.html",
+        "dest": ["g/026/ex1"],
+    },
 }
 
 
