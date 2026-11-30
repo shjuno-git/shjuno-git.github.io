@@ -1798,7 +1798,7 @@ function applyPersonality(def, ax, shiny){
   if (s.collar) s.collar.show = def.cautiousItem === 'collar';
   // sgMode:'hand'（ヒヨコ）：サングラスはふだん手に持ち ときどき目にかける。とても慎重は ずっとかけたまま
   if (def.alwaysItem){ s.item = def.alwaysItem; s.lanternGlow = careful; } // フクロウ：ランタンはいつも。とても慎重で明るく光る
-  if (def.sgMode === 'hand'){ s.item = 'sunglasses'; s.sgHead = careful; s.sgHold = !careful; }
+  if (def.sgMode === 'hand'){ s.item = 'sunglasses'; s.sgHead = careful || !!def.sgHeadStill; s.sgHold = !s.sgHead; }
   // トゲトゲ：リスはしっぽにトゲ、ネコは牙と爪（それ以外では出さない）
   const spiky = hornTier === 3, spikeK = spiky ? C((a1 - 0.8) / 0.2, 0, 1) + 0.01 : 0;
   // 牙・爪を診断で出し入れするのは ネコだけ（ドラゴンは もとから付いている）
@@ -2231,10 +2231,14 @@ function buildAxes(){
     box.appendChild(row);
   });
 }
-// 止まった絵（種族ボタン・保存画像）に使う時刻。ヒヨコはサングラスを目にかけず、ドラゴンは火を噴いていない瞬間にする
-// （とても慎重のヒヨコは ずっとかけたままの性格なので そのまま）
+// 止まった絵（種族ボタン・保存画像）に使う時刻。ヒヨコはサングラスを頭の上に乗せた瞬間、ドラゴンは火を噴いていない瞬間にする
 const STILL_T = { duck: 3.8, dragon: 3.8 };
 const stillT = sp => STILL_T[sp] || 0.6;
+// 止まった絵を描く間だけ ヒヨコのサングラスを「頭の上」にする（build_maker.py で描画コードに足した def.sgHeadStill）
+function drawStill(g, sp, cx, cy, R, ax, shiny){
+  const d = IKIMON.defs.duck; d.sgHeadStill = true;
+  try { drawCreature(g, sp, cx, cy, R, ax, shiny, stillT(sp)); } finally { d.sgHeadStill = false; }
+}
 const thumbs = {};
 function buildSpecies(){
   const box = $('species'); box.innerHTML = '';
@@ -2250,7 +2254,7 @@ function drawThumbs(){
   for (const k of SPK){
     const { b, c } = thumbs[k], g = c.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 240, 138);
-    g.setTransform(3, 0, 0, 3, 0, 0); drawCreature(g, k, 40, 26.5, 14.5, st.ax, st.gold, stillT(k));
+    g.setTransform(3, 0, 0, 3, 0, 0); drawStill(g, k, 40, 26.5, 14.5, st.ax, st.gold);
     b.classList.toggle('on', k === st.sp);
   }
 }
@@ -2307,7 +2311,7 @@ function makeImage(){
   const cx = IW / 2, cy = 352, gl = x.createRadialGradient(cx, cy + 40, 20, cx, cy + 40, 290);
   gl.addColorStop(0, gold ? 'rgba(255,220,90,.9)' : 'rgba(255,240,200,.95)'); gl.addColorStop(1, 'rgba(255,240,200,0)');
   x.fillStyle = gl; x.fillRect(40, 40, IW - 80, 600);
-  drawCreature(x, st.sp, cx, cy, 162, st.ax, gold, stillT(st.sp));
+  drawStill(x, st.sp, cx, cy, 162, st.ax, gold);
   // 図鑑No.
   const no = tx('dexLabel') + ' No.' + dexStr();
   x.font = `bold 30px ${FONT}`; const nw = x.measureText(no).width + 36;
