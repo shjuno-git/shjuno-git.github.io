@@ -27,7 +27,7 @@
 html,body{margin:0;height:100%;background:#b9d98f;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI",sans-serif}
 #app{position:absolute;left:50%;top:50%;width:360px;height:640px;margin:-320px 0 0 -180px;transform-origin:50% 50%;padding:8px 10px 6px;display:flex;flex-direction:column;gap:6px}
 header{display:flex;align-items:center;gap:8px;height:34px;flex:none}
-header h1{flex:1;margin:0;font-size:18px;line-height:1.1;white-space:nowrap}
+header h1{flex:1;margin:0;font-size:18px;line-height:1.1;white-space:nowrap;cursor:pointer}
 header h1 small{display:block;font-size:10px;font-weight:normal;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lang{display:flex;border:2px solid var(--ink);border-radius:999px;overflow:hidden;flex:none}
 .lang button{border:0;background:var(--paper);color:var(--ink);font:bold 11px sans-serif;padding:5px 8px;cursor:pointer}
@@ -2173,6 +2173,150 @@ function drawCreature(g, sp, cx, cy, R, ax, shiny, t){
     }
   }
 }
+
+// 博士の描画関数は ctx に描く（メーカーでは描く直前に ctx を差しかえる）
+let ctx = null;
+// ===== トーシロ博士(オリジナルのうさんくさい博士) =====
+// 約2頭身のデフォルメ: もじゃもじゃ白髪、ぐるぐるメガネ、もこもこヒゲ、赤ネクタイ、白衣、ミトンの手
+// 座標は 640x720 の原画座標で描き、足もと(320,690)を (x,y) に合わせる
+// 調整値 (博士の調整モックで作って「設定をコピー」→ ここに貼る)。角度は度、0°=右・90°=真下
+const PROF_CFG = {
+  size: 0.3,                 // 原画座標 → 博士の大きさ(s=1 のとき)
+  bob: 5,                    // ふわふわ上下の幅
+  // ぐるぐるメガネ: 左右で始点・速さ・向きをずらす
+  spiral: { turns: 3.3, speedL: 2.2, speedR: 2.2, phaseL: 30, phaseR: 120, dirL: -1, dirR: -1 },
+  armW: 46,                  // 袖の太さ
+  handR: 25,                 // 手の大きさ
+  armL: { x: 262, y: 508, ang: 121, len: 100, swing: 3, hand: 28 },            // 左腕(下ろしている・手は白衣の後ろ)
+  armR: { x: 386, y: 533, ang: -34, len: 87, swing: 9, speed: 5.8, hand: 14 }, // 右腕(得意げにふりふり)
+  peek: { ang: -32, len: 86, hand: 14, lensX: 384, lensY: 412, lensR: 58 },    // 右腕(虫めがね)
+  mouth: { x: 322, y: 502, gap: 3 },   // しっぽが向かう口の位置 / 顔の輪郭とのすきま
+};
+const PROF_P = {};  // Path2D のキャッシュ
+function profPath(key, d){ return PROF_P[key] || (PROF_P[key] = new Path2D(d)); }
+const PD = Math.PI / 180;
+// ぐるぐるメガネの渦巻き(中心 cx,cy / 回転 a0 / 巻く向き dir)
+function profSpiral(cx, cy, a0, dir){
+  const turns = PROF_CFG.spiral.turns, n = 90, rMax = 40;
+  ctx.beginPath();
+  for (let k = 0; k <= n; k++){
+    const u = k / n, a = a0 + dir * u * turns * 6.283, r = 0.8 + u * rMax;
+    ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+  }
+}
+// 袖+ミトンの手。肩(px,py)から角度 ang(ラジアン)・長さ len で伸ばす
+function profArm(px, py, ang, len, hand){
+  const ex = px + Math.cos(ang) * len, ey = py + Math.sin(ang) * len, w = PROF_CFG.armW;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ex, ey);
+  ctx.strokeStyle = '#2b2320'; ctx.lineWidth = w + 13; ctx.stroke();
+  ctx.strokeStyle = '#fbfaf6'; ctx.lineWidth = w; ctx.stroke();
+  return { hx: ex + Math.cos(ang) * hand, hy: ey + Math.sin(ang) * hand };
+}
+function profHand(h){
+  ctx.fillStyle = '#ffd9b3'; ctx.strokeStyle = '#2b2320'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(h.hx, h.hy, PROF_CFG.handR, 0, 6.283); ctx.fill(); ctx.stroke();
+}
+// 吹き出しのしっぽの行き先(足もと(x,y)・大きさ s のときの画面座標)。rot は博士ごと傾けて描いたときの角度
+// しっぽは口の方を向き、顔の輪郭の手前(gap)で止まる
+function profTail(x, y, s, t, rot){
+  const C = PROF_CFG, k = s * C.size, bob = Math.sin(t * 2.4) * C.bob, c = Math.cos(rot || 0), sn = Math.sin(rot || 0);
+  const tf = (px, py) => { const lx = (px - 320) * k, ly = (py + bob - 690) * k; return { x: x + lx * c - ly * sn, y: y + lx * sn + ly * c }; };
+  const m = tf(C.mouth.x, C.mouth.y), f = tf(320, 404); // 口 / 顔の中心
+  return { x: m.x, y: m.y, face: { x: f.x, y: f.y, rx: 144 * k, ry: 134 * k, rot: rot || 0 }, gap: C.mouth.gap * s };
+}
+function drawProf(x, y, s, t, mode){
+  const C = PROF_CFG;
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * C.size, s * C.size); ctx.translate(-320, -690);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const ink = '#2b2320';
+  const P = profPath;
+  const fs = (path, fill, lw) => { ctx.fillStyle = fill; ctx.fill(path); if (lw){ ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.stroke(path); } };
+  // 影
+  ctx.fillStyle = 'rgba(0,0,0,.13)'; ctx.beginPath(); ctx.ellipse(320, 692, 165, 20, 0, 0, 6.283); ctx.fill();
+  // 足(ちょこん)
+  fs(P('footL', 'M218 690 C214 662 240 650 272 652 C296 654 306 668 304 690 Z'), '#463c36', 5);
+  fs(P('footR', 'M336 690 C334 668 344 654 368 652 C400 650 426 662 422 690 Z'), '#463c36', 5);
+  // 体ごと ふわふわ上下
+  ctx.translate(0, Math.sin(t * 2.4) * C.bob);
+  // 腕(付け根は白衣の下に隠れる)
+  const aL = C.armL, aR = C.armR, pk = C.peek;
+  const armL = profArm(aL.x, aL.y, (aL.ang + Math.sin(t * 2.4 + 1) * aL.swing) * PD, aL.len, aL.hand);
+  let armR, lens = null;
+  if (mode === 'peek'){
+    // 虫めがねを右目の前にかざす
+    armR = profArm(aR.x, aR.y, pk.ang * PD, pk.len, pk.hand);
+    lens = { x: pk.lensX + Math.sin(t * 2) * 3, y: pk.lensY + Math.cos(t * 2) * 2, r: pk.lensR };
+  } else {
+    // 手を上げて得意げにふりふり
+    armR = profArm(aR.x, aR.y, (aR.ang + Math.sin(t * aR.speed) * aR.swing) * PD, aR.len, aR.hand);
+  }
+  // 左手は白衣より後ろ
+  profHand(armL);
+  // 白衣(台形)+ズボン+ベルト
+  fs(P('coat', 'M238 478 L402 478 L430 654 L210 654 Z'), '#fbfaf6', 6);
+  fs(P('pants', 'M294 478 L346 478 L358 654 L282 654 Z'), '#8198b0');
+  ctx.fillStyle = '#463c34'; ctx.fillRect(282, 616, 76, 14);
+  // ネクタイ
+  fs(P('tieK', 'M304 512 L336 512 L332 544 L308 544 Z'), '#c2503f', 4);
+  fs(P('tieB', 'M308 544 L332 544 L338 588 L320 612 L302 588 Z'), '#c2503f', 4);
+  // 右手(ミトン)
+  if (!lens) profHand(armR);
+  // ===== 頭(2頭身なので 白衣の上に大きくかぶさる) =====
+  ctx.save(); ctx.translate(320, 520); ctx.scale(0.8, 0.8); ctx.translate(-320, -480);
+  const hairY = 4 + Math.sin(t * 2.4 + 0.6) * 3; // 髪がちょっと遅れてゆれる
+  // 後ろ髪
+  ctx.save(); ctx.translate(0, hairY);
+  ctx.beginPath(); ctx.ellipse(320, 308, 198, 186, 0, 0, 6.283); ctx.fillStyle = '#eff0f4'; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 6; ctx.stroke();
+  ctx.restore();
+  // 顔
+  ctx.beginPath(); ctx.ellipse(320, 335, 180, 168, 0, 0, 6.283); ctx.fillStyle = '#ffd9b3'; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 6; ctx.stroke();
+  // 前髪(大きな塊3つ)
+  ctx.save(); ctx.translate(0, hairY);
+  fs(P('hair1', 'M168 270 C148 202 194 152 246 168 C278 178 278 224 252 246 C226 268 186 296 168 270 Z'), '#eff0f4', 6);
+  fs(P('hair2', 'M244 170 C240 102 318 76 366 108 C398 129 388 176 352 192 C316 204 252 202 244 170 Z'), '#eff0f4', 6);
+  fs(P('hair3', 'M364 116 C398 78 476 102 480 164 C483 206 446 228 414 212 C384 197 348 152 364 116 Z'), '#eff0f4', 6);
+  ctx.restore();
+  // ほっぺ
+  ctx.fillStyle = 'rgba(255,157,138,.55)';
+  ctx.beginPath(); ctx.ellipse(205, 398, 14, 8, 0, 0, 6.283); ctx.ellipse(435, 398, 14, 8, 0, 0, 6.283); ctx.fill();
+  // まゆ(片方だけピクピク)
+  const brow = Math.max(0, Math.sin(t * 3)) * 8;
+  ctx.strokeStyle = '#8a8d99'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(240, 284); ctx.quadraticCurveTo(262, 273, 284, 284); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(356, 284 - brow); ctx.quadraticCurveTo(378, 273 - brow * 1.6, 400, 284 - brow); ctx.stroke();
+  // 口(ヒゲの下からのぞくにっこり)
+  ctx.strokeStyle = '#83392b'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(300, 456); ctx.quadraticCurveTo(324, 468, 344, 452); ctx.stroke();
+  // ぐるぐるメガネ(レンズはベタ塗りで目は見えない。左右で渦の始点・速さ・向きがずれている)
+  ctx.save(); ctx.translate(320, 350); ctx.scale(1.2, 1.2); ctx.translate(-320, -350);
+  ctx.strokeStyle = ink; ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.moveTo(208, 342); ctx.lineTo(152, 334); ctx.moveTo(432, 342); ctx.lineTo(488, 334); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(316, 342); ctx.quadraticCurveTo(320, 335, 324, 342); ctx.stroke();
+  const sp = C.spiral;
+  for (const [cx, ph, spd, dir] of [[262, sp.phaseL, sp.speedL, sp.dirL], [378, sp.phaseR, sp.speedR, sp.dirR]]){
+    ctx.beginPath(); ctx.arc(cx, 350, 54, 0, 6.283); ctx.fillStyle = '#fffbe8'; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 7; ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, 350, 50, 0, 6.283); ctx.clip();
+    profSpiral(cx, 350, ph * PD - dir * t * spd, dir); ctx.strokeStyle = '#37312a'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+  // もこもこヒゲ
+  ctx.save(); ctx.translate(0, 15); ctx.translate(320, 420); ctx.scale(1.25, 1.25); ctx.translate(-320, -420);
+  fs(P('must', 'M265 412 C285 395 305 400 320 410 C335 400 355 395 375 412 C370 432 350 435 335 428 C325 424 320 432 320 432 C320 432 315 424 305 428 C290 435 270 432 265 412 Z'), '#edeef2', 5);
+  ctx.restore();
+  ctx.restore(); // 頭
+  // 虫めがね(頭より手前)
+  if (lens){
+    ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 16;
+    ctx.beginPath(); ctx.moveTo(lens.x + lens.r * 0.7, lens.y + lens.r * 0.7); ctx.lineTo(armR.hx, armR.hy); ctx.stroke();
+    profHand(armR);
+    ctx.beginPath(); ctx.arc(lens.x, lens.y, lens.r, 0, 6.283);
+    ctx.fillStyle = 'rgba(200,235,255,.45)'; ctx.fill(); ctx.strokeStyle = 'hsl(42,70%,45%)'; ctx.lineWidth = 12; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(lens.x, lens.y, lens.r * 0.7, 3.6, 4.4); ctx.stroke();
+  }
+  ctx.restore();
+}
 </script>
 <script>
 "use strict";
@@ -2187,6 +2331,7 @@ const TX = {
     svAria: '画像を保存', svAlt: 'イキモンの画像', svHint: '画像を長押しして保存してね', svHintSub: 'パソコンなら 右クリック →「名前を付けて画像を保存」',
     svShare: '共有・写真に保存', svClose: 'とじる', svDone: '共有したぞ！', svFail: '画像を作れなかった…',
     card: 'イキモンメーカー ～ワシが決めた！～', dexLabel: '図鑑',
+    profHi: 'ワシじゃ！', profTag: '★ タイトルを押すと会える!? ★',
   },
   en: {
     pageTitle: 'Critter Maker ~ I Choose For You! ~',
@@ -2196,12 +2341,13 @@ const TX = {
     svAria: 'Save image', svAlt: 'Critter image', svHint: 'Long-press the image to save it', svHintSub: 'On a computer: right-click → "Save image as"',
     svShare: 'Share / Save to Photos', svClose: 'Close', svDone: 'Shared!', svFail: "Couldn't make the image...",
     card: 'Critter Maker ~ I Choose For You! ~', dexLabel: 'Dex',
+    profHi: "It's ME!", profTag: '★ Tap the title to meet me!? ★',
   },
 };
 const tx = k => TX[lang][k];
 const $ = id => document.getElementById(id);
 const SPK = Object.keys(SPECIES);
-const st = { sp: 'squirrel', ax: [0.5, 0.5, 0.5, 0.5], gold: false };
+const st = { sp: 'squirrel', ax: [0.5, 0.5, 0.5, 0.5], gold: false, prof: false }; // prof: オマケ（タイトルを押すと博士が出る）
 
 // ---- URL に状態を入れる: ?m=cat.20.80.50.10.g ----
 function encodeState(){ return st.sp + '.' + st.ax.map(v => Math.round(v * 100)).join('.') + (st.gold ? '.g' : ''); }
@@ -2226,7 +2372,7 @@ function buildAxes(){
     const row = document.createElement('div'); row.className = 'ax';
     row.innerHTML = `<span>${pole[0]}</span><input type="range" min="0" max="100" step="1" aria-label="${pole[0]} - ${pole[1]}"><span>${pole[1]}</span>`;
     const r = row.querySelector('input'); r.value = Math.round(st.ax[i] * 100);
-    r.addEventListener('input', () => { st.ax[i] = r.value / 100; changed(); });
+    r.addEventListener('input', () => { st.ax[i] = r.value / 100; st.prof = false; changed(); });
     sliders[i] = { r, lo: row.children[0], hi: row.children[2] };
     box.appendChild(row);
   });
@@ -2239,6 +2385,8 @@ function drawStill(g, sp, cx, cy, R, ax, shiny){
   const d = IKIMON.defs.duck; d.sgHeadStill = true;
   try { drawCreature(g, sp, cx, cy, R, ax, shiny, stillT(sp)); } finally { d.sgHeadStill = false; }
 }
+// 博士（ゲームの drawProf をそのまま使う。足もとが (x, y)）
+function drawProfOn(g, x, y, s, t){ const keep = ctx; ctx = g; try { drawProf(x, y, s, t, 'wave'); } finally { ctx = keep; } }
 const thumbs = {};
 function buildSpecies(){
   const box = $('species'); box.innerHTML = '';
@@ -2246,7 +2394,7 @@ function buildSpecies(){
     const b = document.createElement('button'); b.type = 'button';
     const c = document.createElement('canvas'); c.width = 240; c.height = 138; b.appendChild(c);
     b.title = SPECIES[k].label; b.setAttribute('aria-label', SPECIES[k].label);
-    b.onclick = () => { st.sp = k; pop = 0; changed(); };
+    b.onclick = () => { st.sp = k; st.prof = false; pop = 0; changed(); };
     thumbs[k] = { b, c }; box.appendChild(b);
   }
 }
@@ -2270,10 +2418,10 @@ function applyTexts(){
 let thumbsDirty = true;
 function changed(noUrl){
   const parts = nameOf(), j = i18n('nameJoin');
-  $('name').innerHTML = esc(parts[0] + j + parts[1]) + '<br>' + esc(parts[2] + j + parts[3]);
+  $('name').innerHTML = st.prof ? esc(tx('profHi')) + '<br>' + esc(i18n('profName')) : esc(parts[0] + j + parts[1]) + '<br>' + esc(parts[2] + j + parts[3]);
   const nm = $('name'); nm.style.fontSize = '19px';
   for (let fs = 19; fs > 11 && nm.scrollWidth > nm.clientWidth; fs--) nm.style.fontSize = fs + 'px';
-  $('dex').textContent = 'No.' + dexStr();
+  $('dex').textContent = 'No.' + (st.prof ? '000' : dexStr());
   $('stage').classList.toggle('gold', st.gold);
   $('gold').classList.toggle('on', st.gold);
   sliders.forEach((s, i) => { s.lo.classList.toggle('hi', st.ax[i] < 0.5); s.hi.classList.toggle('hi', st.ax[i] > 0.5); });
@@ -2285,11 +2433,16 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&
 $('rnd').onclick = () => {
   st.sp = SPK[Math.floor(Math.random() * SPK.length)];
   st.ax = st.ax.map(() => Math.random());
-  st.gold = Math.random() < 0.05;
+  st.gold = Math.random() < 0.05; st.prof = false;
   sliders.forEach((s, i) => s.r.value = Math.round(st.ax[i] * 100));
   pop = 0; changed();
 };
-$('gold').onclick = () => { st.gold = !st.gold; pop = 0; changed(); };
+$('gold').onclick = () => { st.gold = !st.gold; st.prof = false; pop = 0; changed(); };
+// オマケ：タイトルを押すと博士が出てくる（つまみ・種族・おまかせ・キンイロを触ると元に戻る）
+$('ttl').onclick = () => {
+  st.prof = true; pop = 0; changed(true);
+  try { if (window.gtag) gtag('event', 'maker_prof'); } catch (e) {}
+};
 document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { setLang(b.dataset.l); applyTexts(); });
 
 let toastT = 0;
@@ -2311,22 +2464,22 @@ function makeImage(){
   const cx = IW / 2, cy = 352, gl = x.createRadialGradient(cx, cy + 40, 20, cx, cy + 40, 290);
   gl.addColorStop(0, gold ? 'rgba(255,220,90,.9)' : 'rgba(255,240,200,.95)'); gl.addColorStop(1, 'rgba(255,240,200,0)');
   x.fillStyle = gl; x.fillRect(40, 40, IW - 80, 600);
-  drawStill(x, st.sp, cx, cy, 162, st.ax, gold);
+  if (st.prof) drawProfOn(x, cx, 562, 2.95, 0.6); else drawStill(x, st.sp, cx, cy, 162, st.ax, gold);
   // 図鑑No.
-  const no = tx('dexLabel') + ' No.' + dexStr();
+  const no = tx('dexLabel') + ' No.' + (st.prof ? '000' : dexStr());
   x.font = `bold 30px ${FONT}`; const nw = x.measureText(no).width + 36;
   x.fillStyle = gold ? '#fff3c4' : '#fffdf6'; x.strokeStyle = gold ? '#d9a21b' : 'rgba(59,42,34,.45)'; x.lineWidth = 3;
   x.beginPath(); x.roundRect(64, 64, nw, 50, 25); x.fill(); x.stroke();
   x.fillStyle = gold ? '#9a6a00' : 'rgba(59,42,34,.85)'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(no, 82, 90);
   // 区切りの点線と名前（2行）
   x.strokeStyle = 'rgba(59,42,34,.2)'; x.lineWidth = 3; x.setLineDash([10, 8]); x.beginPath(); x.moveTo(70, 590); x.lineTo(IW - 70, 590); x.stroke(); x.setLineDash([]);
-  const p = nameOf(), j = i18n('nameJoin'), lines = [p[0] + j + p[1], p[2] + j + p[3]];
+  const p = nameOf(), j = i18n('nameJoin'), lines = st.prof ? [tx('profHi'), i18n('profName')] : [p[0] + j + p[1], p[2] + j + p[3]];
   let fs = 56; x.font = `bold ${fs}px ${FONT}`;
   while (fs > 26 && Math.max(...lines.map(s => x.measureText(s).width)) > IW - 140){ fs -= 2; x.font = `bold ${fs}px ${FONT}`; }
   x.fillStyle = gold ? '#b07800' : INK; x.textAlign = 'center';
   lines.forEach((s, i) => x.fillText(s, cx, 650 + i * fs * 1.25));
   // せいかく（寄っているほうの言葉）を4つの札で
-  const tags = i18n('axes').map((pl, i) => pl[st.ax[i] < 0.5 ? 0 : 1]);
+  const tags = st.prof ? [tx('profTag')] : i18n('axes').map((pl, i) => pl[st.ax[i] < 0.5 ? 0 : 1]);
   x.font = `bold 24px ${FONT}`;
   const tw = tags.map(s => x.measureText(s).width + 30), tot = tw.reduce((a, b) => a + b, 0) + 12 * 3;
   let tx0 = cx - tot / 2;
@@ -2376,7 +2529,8 @@ function frame(now){
   const w = cv.width, h = cv.height, k = w / 334;
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
   const s = 1 + 0.18 * Math.sin(pop * Math.PI) * (1 - pop);
-  g.setTransform(k * s, 0, 0, k * s, w / 2, h * 108 / 196); drawCreature(g, st.sp, 0, 0, 66, st.ax, st.gold, time);
+  if (st.prof){ g.setTransform(k * s, 0, 0, k * s, w / 2, h * 190 / 196); drawProfOn(g, 0, 0, 0.98, time); }
+  else { g.setTransform(k * s, 0, 0, k * s, w / 2, h * 108 / 196); drawCreature(g, st.sp, 0, 0, 66, st.ax, st.gold, time); }
   if (thumbsDirty){ thumbsDirty = false; drawThumbs(); }
   requestAnimationFrame(frame);
 }
