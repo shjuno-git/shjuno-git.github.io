@@ -1,0 +1,7 @@
+/* VOICE: ゆるくてシュール、怖くない夜
+   IDEA: 寝る前に思い浮かべる「柵を跳ぶ羊」の一枚絵
+   PICTURE: 夜の丘・柵・羊がゲーム画面そのもの
+   COLOUR and TYPE: 深い藍の夜空、月の黄、羊の白。文字は端末の丸ゴシック
+   LAYOUT: 360x640固定ステージを拡大縮小 */
+html,body{margin:0;height:100%;background:#0b1130;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;left:0;top:0;display:block}
