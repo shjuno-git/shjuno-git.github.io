@@ -266,6 +266,7 @@
         // ===== ゲームデータ =====
         // id: kshukshu.comのフォルダ名／ num: 作品の通し番号（GitHub Pagesの /g/NNN/ になる。一度振ったら変えない）／ ghOnly: GitHub Pagesにだけ置いた作品（kshukshu.comからもGitHub Pagesへ）／ ver: GitHub Pagesに置いたリメイク版の版番号（リメイク版があれば2、なければ省略）／ date: 公開年月（一覧の表示用）／ remake: リメイク作品（バッジ表示）／ remakeDate: リメイク公開年月（PCのみ表示）／ engine: JavaScript以外の場合のみ記入
         const GAMES = [
+            { id: "sui", num: "028", title: "スイの証言", desc: "船のAIは、やさしい声で嘘をつく。会話を通じて真相に迫る。", genre: "ノベル", date: "2026-12", img: "linkcard_sui.png", ghOnly: true },
             { id: "hitsuji", num: "027", title: "いつものひつじ", desc: "柵をとぶひつじを数えて眠ろう。いつもと違うひつじはオオカミの変装！", genre: "アクション", date: "2026-12", img: "linkcard_hitsuji.png", ghOnly: true },
             { id: "ikimon", num: "026", title: "ワシが決めた！", desc: "荷物をかき混ぜて合体。遊び方のクセで、博士が相棒イキモンを診断！", genre: "その他", date: "2026-11", img: "linkcard_ikimon.png", ghOnly: true },
             { id: "slime", num: "025", title: "かける！ぷるんスライム橋", desc: "描いた線がスライムに。積んでぷるんで、5人を向こう岸へ！", genre: "パズル", date: "2026-11", img: "linkcard_slime.png", ghOnly: true },
@@ -333,7 +334,7 @@
 
         // ジャンルボタン
         function renderChips() {
-            const genres = ["すべて", "リメイク", "アクション", "パズル", "その他"];
+            const genres = ["すべて", "リメイク", "アクション", "パズル", "ノベル", "その他"];
             const el = document.getElementById("chips");
             el.innerHTML = genres.map(x =>
                 `<button class="chip${x === "リメイク" ? " remake" : ""}${x === genre ? " active" : ""}" data-genre="${x}">${x}</button>`).join("");
