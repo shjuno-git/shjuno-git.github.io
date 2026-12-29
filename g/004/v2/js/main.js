@@ -341,6 +341,12 @@ function startSelection(cell) {
 }
 function dragOver(cell) {
 	if (game.flgMoving) return;
+	// 最初の数字に指を戻したら、相手の選択を外す（色がついたままだと、離せばつながるように見えるため）
+	if (cell === game.selectedCell) {
+		highlightSelectedCell(game.dragTarget, false);
+		game.dragTarget = null;
+		return;
+	}
 	if (game.selectedCell && areAdjacent(game.selectedCell, cell)) {
 		if (game.dragTarget && game.dragTarget !== cell) {
 			highlightSelectedCell(game.dragTarget, false);
@@ -349,16 +355,21 @@ function dragOver(cell) {
 		highlightSelectedCell(cell, true);
 	}
 }
+/* cell は指を離した場所の数字。すき間や画面の外で離したときは null で、
+   そのとき色がついている相手（dragTarget）がいれば、その数字とつなぐ */
 function endSelection(cell) {
 	if (game.flgMoving) return;
 	if (!game.selectedCell) return;
 	if (game.selectedCell !== cell) {
 		if (game.dragTarget && areAdjacent(game.selectedCell, game.dragTarget)) {
 			handleCellClick(game.dragTarget);
-		} else if (areAdjacent(game.selectedCell, cell)) {
+		} else if (cell && areAdjacent(game.selectedCell, cell)) {
 			handleCellClick(cell);
 		}
 	}
+	clearSelection();
+}
+function clearSelection() {
 	highlightSelectedCell(game.selectedCell, false);
 	highlightSelectedCell(game.dragTarget, false);
 	game.selectedCell = null;
@@ -772,7 +783,11 @@ canvas.addEventListener("pointerdown", (e) => {
 
 	if (inputBlocked()) return;
 	const cell = hitTestCell(p.x, p.y);
-	if (cell) { startSelection(cell); e.preventDefault(); }
+	if (cell) {
+		startSelection(cell);
+		e.preventDefault();
+		try { canvas.setPointerCapture(e.pointerId); } catch { /* 使えなくても遊べる */ } // 画面の外で離しても分かるように
+	}
 });
 canvas.addEventListener("pointermove", (e) => {
 	if (inputBlocked()) return;
@@ -783,9 +798,9 @@ canvas.addEventListener("pointermove", (e) => {
 canvas.addEventListener("pointerup", (e) => {
 	if (inputBlocked()) return;
 	const p = canvasPos(e.clientX, e.clientY);
-	const cell = hitTestCell(p.x, p.y);
-	if (cell) endSelection(cell);
+	endSelection(hitTestCell(p.x, p.y));
 });
+canvas.addEventListener("pointercancel", clearSelection); // 通知などで操作が中断されたとき
 
 /* ==================== 描画 ==================== */
 function drawBackground() {
