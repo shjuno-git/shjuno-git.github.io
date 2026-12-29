@@ -1,382 +1,273 @@
 <!DOCTYPE html>
 <html lang="ja">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>shjuno ミニゲーム集</title>
-    <meta name="description" content="shjuno（シュノ）が作った、1分で遊べるブラウザミニゲーム集。">
-    <link rel="icon" href="./favicon/icon.ico" type="image/x-icon">
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-X7H2CH0FBF"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'G-X7H2CH0FBF');
-    </script>
-    <style>
-        :root {
-            --bg: #2b2d42;
-            --panel: #3a3d5c;
-            --panel-hi: #45496d;
-            --text: #f1f1f6;
-            --sub: #b9bbd0;
-            --accent: #4ea8ff;
-            --accent-2: #ffb347;
-            --radius: 12px;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shjuno ミニゲーム集</title>
+<meta name="description" content="shjuno（シュノ）が作った、1分で遊べるブラウザミニゲーム集。">
+<link rel="icon" href="./favicon/icon.ico" type="image/x-icon">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-X7H2CH0FBF"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-X7H2CH0FBF');
+</script>
+<style>
+:root { color-scheme: dark; --bg: #2b2d42; --panel: #3a3d5c; --hi: #45496d; --text: #f1f1f6; --sub: #b9bbd0; --accent: #ffb347; --paper: #fbf3df; --red: #d8432f; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { overflow-x: clip; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif; }
+a { color: inherit; text-decoration: none; }
+button, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 14px; }
 
-        * { box-sizing: border-box; }
+header { border-bottom: 1px solid var(--panel); }
+header .wrap { display: flex; justify-content: space-between; align-items: center; height: 52px; }
+header a { display: inline-flex; align-items: center; min-height: 44px; }
+header nav { display: flex; gap: 18px; color: var(--sub); font-size: .9rem; }
+.lead { margin: 14px 0 12px; font-size: .92rem; color: var(--sub); }
+.lead b { color: var(--text); }
 
-        body {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif;
-            line-height: 1.6;
-        }
+/* サムネ。ふだんは止まっていて、さわったときだけ .fx（canvas）が重なる */
+.pic { position: relative; display: block; border-radius: 8px; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; }
+.pic img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; border-radius: 2.67% / 5.08%; background: var(--panel); -webkit-user-drag: none; }
+.pic.on { z-index: 5; }
+.pic.on img { opacity: 0; }
+.fx { position: absolute; pointer-events: none; max-width: none; }
 
-        a { color: inherit; text-decoration: none; }
+/* 上の2つ：最新作と、今日の1本 */
+.top { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.cap { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; margin-top: 6px; }
+.cap > a { font-weight: bold; line-height: 1.4; }
+.cap small { display: block; font-weight: normal; color: var(--sub); font-size: .82rem; }
+.tag { margin: 0 0 6px; font-size: .85rem; font-weight: bold; color: var(--accent); }
 
-        #games { scroll-margin-top: 64px; }
+/* くじ */
+.kuji { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.kuji .inside { visibility: hidden; }
+.kuji.shown .inside { visibility: visible; }
+.kuji canvas.paper { position: absolute; left: -24px; top: -24px; width: calc(100% + 48px); height: calc(100% + 48px); max-width: none; z-index: 4; pointer-events: none; }
+.kuji button.pull { position: absolute; inset: 0; z-index: 6; width: 100%; border: 0; border-radius: 8px; background: none; cursor: grab; touch-action: pan-y; }
+.kuji button.pull i { position: absolute; right: -10px; bottom: -10px; width: 42%; height: 62%; touch-action: none; } /* 角の近くだけは、縦に引いてもスクロールしない */
+.kuji button.pull:active { cursor: grabbing; }
+.kuji.shown button.pull { inset: auto 0 0 auto; width: 27%; height: 42%; } /* 1枚めくった後は、角だけがつまめる。ほかの所は遊ぶリンク */
+.kuji.shown button.pull i { width: 100%; height: 100%; }
+.kuji.shown:not(.turn) .pic.on ~ canvas.paper { opacity: 0; } /* 絵が動いている間は、角のめくれをしまう */
+.kuji.shown ~ .cap { min-height: 66px; }
+.again { flex: none; min-height: 44px; padding: 0 16px; border: 2px solid var(--accent); border-radius: 999px; background: none; color: var(--accent); font-weight: bold; font-size: .88rem; cursor: pointer; }
+.again:hover { background: var(--accent); color: #222; }
+[hidden] { display: none !important; }
 
-        .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+/* 一覧 */
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 34px 0 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { min-height: 40px; padding: 0 13px; border: 1px solid var(--hi); border-radius: 999px; background: none; color: var(--sub); font-size: .85rem; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: #222; font-weight: bold; }
+select { min-height: 40px; padding: 0 8px; border: 1px solid var(--hi); border-radius: 8px; background: var(--panel); font-size: .85rem; }
+.grid { list-style: none; margin: 0; padding: 0 0 50px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px 18px; }
+.grid h3 { margin: 7px 0 0; font-size: .92rem; line-height: 1.4; }
+.grid h3 a { display: block; }
+.grid h3 a:hover { color: var(--accent); }
+.grid p { margin: 1px 0 0; color: var(--sub); font-size: .78rem; }
+.grid p a { text-decoration: underline; text-underline-offset: 3px; padding: 6px 0; }
 
-        /* ヘッダー */
-        header {
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            background: rgba(43, 45, 66, 0.92);
-            backdrop-filter: blur(6px);
-            border-bottom: 1px solid var(--panel);
-        }
+footer { border-top: 1px solid var(--panel); padding: 20px 0 40px; color: var(--sub); font-size: .85rem; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
+footer nav a { min-height: 40px; display: inline-flex; align-items: center; }
 
-        header .wrap {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            height: 56px;
-        }
-
-        .logo { font-weight: bold; font-size: 1.2rem; }
-        .logo small { color: var(--sub); font-weight: normal; font-size: 0.8rem; margin-left: 6px; }
-
-        header nav a { margin-left: 16px; color: var(--sub); font-size: 0.9rem; }
-        header nav a:hover { color: var(--text); }
-
-        /* ヒーロー（プロフィール＋最新作） */
-        .intro { color: var(--sub); font-size: 0.85rem; margin: 16px 0 10px; }
-
-        .latest {
-            display: grid;
-            grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
-            background: var(--panel);
-            border-radius: var(--radius);
-            overflow: hidden;
-            margin-bottom: 24px;
-        }
-
-        .latest { align-items: center; }
-        .latest img { width: 100%; display: block; aspect-ratio: 1200 / 630; object-fit: cover; }
-        .latest .body { padding: 16px 20px; display: flex; flex-direction: column; justify-content: center; }
-        .latest .tag-new { color: var(--accent-2); font-weight: bold; font-size: 0.8rem; }
-        .latest h2 { margin: 2px 0 4px; font-size: 1.3rem; }
-        .latest p { margin: 0 0 12px; color: var(--sub); font-size: 0.9rem; }
-
-        /* 絞り込みバー */
-        .toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-            justify-content: space-between;
-            margin: 8px 0 16px;
-        }
-
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-
-        .chip {
-            border: 1px solid var(--panel-hi);
-            background: transparent;
-            color: var(--sub);
-            border-radius: 999px;
-            padding: 6px 14px;
-            font-size: 0.85rem;
-            cursor: pointer;
-        }
-
-        .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-        .chip.remake { border-color: var(--accent-2); color: var(--accent-2); font-weight: bold; }
-        .chip.remake.active { background: var(--accent-2); color: #222; }
-
-        select {
-            background: var(--panel);
-            color: var(--text);
-            border: 1px solid var(--panel-hi);
-            border-radius: 8px;
-            padding: 6px 10px;
-            font-size: 0.85rem;
-        }
-
-        .count { color: var(--sub); font-size: 0.85rem; }
-
-        /* ゲーム一覧 */
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            gap: 16px;
-            padding-bottom: 40px;
-        }
-
-        .card {
-            background: var(--panel);
-            border-radius: var(--radius);
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            transition: transform 0.15s, background 0.15s;
-        }
-
-        .card:hover { transform: translateY(-3px); background: var(--panel-hi); }
-
-        .card .thumb { position: relative; }
-        .card img { width: 100%; display: block; aspect-ratio: 1200 / 630; object-fit: cover; background: #222; }
-
-        .badge {
-            position: absolute;
-            top: 8px;
-            left: 8px;
-            background: var(--accent-2);
-            color: #222;
-            font-size: 0.7rem;
-            font-weight: bold;
-            padding: 2px 8px;
-            border-radius: 999px;
-        }
-
-        .card .body { padding: 12px 14px 14px; display: flex; flex-direction: column; flex: 1; }
-        .card h3 { font-size: 1rem; margin: 0 0 4px; }
-        .card p { font-size: 0.85rem; color: var(--sub); margin: 0 0 10px; flex: 1; }
-
-        .meta { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 0.7rem; color: var(--sub); margin-bottom: 10px; }
-        .meta span { background: var(--bg); padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
-        .meta .remake-date { color: var(--accent-2); }
-        .engine { font-size: 0.75em; color: var(--sub); font-weight: normal; margin-left: 2px; }
-
-        .actions { display: flex; gap: 8px; align-items: center; }
-
-        .btn {
-            display: inline-block;
-            background: var(--accent);
-            color: #fff;
-            font-weight: bold;
-            font-size: 0.85rem;
-            padding: 6px 14px;
-            border-radius: 8px;
-        }
-
-        .btn.remake { background: var(--accent-2); color: #222; }
-
-        .btn:hover { filter: brightness(1.1); }
-        .btn-sub { font-size: 0.75rem; color: var(--sub); text-decoration: underline; }
-
-        /* フッター */
-        footer {
-            border-top: 1px solid var(--panel);
-            padding: 24px 0 32px;
-            color: var(--sub);
-            font-size: 0.85rem;
-        }
-
-        footer .links { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 8px; }
-        footer .links a:hover { color: var(--text); }
-
-        @media (max-width: 768px) {
-            .latest { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-            .latest .body { padding: 8px 10px; }
-            .latest h2 { font-size: 0.9rem; }
-            .latest p { font-size: 0.7rem; margin-bottom: 6px; }
-            .latest .btn { padding: 4px 10px; font-size: 0.75rem; }
-            .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-            .meta .remake-date { display: none; }
-            .card h3 { font-size: 0.85rem; }
-            .card p {
-                font-size: 0.7rem;
-                line-height: 1.4;
-                margin-bottom: 6px;
-                display: -webkit-box;
-                -webkit-line-clamp: 2;
-                -webkit-box-orient: vertical;
-                overflow: hidden;
-            }
-            .card .body { padding: 8px 10px 10px; }
-            .actions { flex-wrap: wrap; gap: 4px 8px; }
-        }
-    </style>
+@media (max-width: 900px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 640px) {
+  .top { grid-template-columns: 1fr; gap: 18px; }
+  .grid { grid-template-columns: 1fr 1fr; gap: 18px 12px; }
+  .grid h3 { font-size: .82rem; }
+  .grid p { font-size: .74rem; }
+  .bar { margin-top: 26px; justify-content: flex-start; gap: 6px; }
+  .chips { display: contents; }
+  .lead { font-size: .85rem; }
+}
+</style>
 </head>
-
 <body>
+<header><div class="wrap">
+  <a href="./"><b>shjuno（シュノ）</b></a>
+  <nav><a href="#games">ゲーム</a><a href="https://x.com/shjuno_" target="_blank" rel="noopener">X</a></nav>
+</div></header>
 
-    <header>
-        <div class="wrap">
-            <a class="logo" href="./">shjuno<small>シュノ</small></a>
-            <nav>
-                <a href="#games">ゲーム</a>
-                <a href="https://x.com/shjuno_" target="_blank" rel="noopener">X</a>
-            </nav>
-        </div>
-    </header>
+<main class="wrap">
+  <p class="lead"><b>1分で遊べるミニゲームが<span id="n"></span>本。</b> さわると、ちょっと動きます。</p>
 
-    <main class="wrap">
-        <p class="intro">1分で遊べるブラウザミニゲーム集</p>
-        <div class="latest" id="latest"></div>
+  <div class="top">
+    <section aria-label="最新作"><p class="tag">最新作</p><div id="latest"></div></section>
+    <section aria-label="今日の1本">
+      <p class="tag">今日の1本</p>
+      <div class="kuji" id="kuji">
+        <a class="pic inside" id="won"><img alt=""></a>
+        <canvas class="paper" aria-hidden="true"></canvas>
+        <button class="pull" type="button" aria-label="くじをめくる"><i></i></button>
+      </div>
+      <div class="cap"><a id="wonName"></a><button class="again" id="again" type="button" hidden>もう1枚</button></div>
+    </section>
+  </div>
 
-        <!-- 一覧 -->
-        <section id="games">
-            <div class="toolbar">
-                <div class="chips" id="chips"></div>
-                <div>
-                    <span class="count" id="count"></span>
-                    <select id="sort" aria-label="並び替え">
-                        <option value="new">新しい順</option>
-                        <option value="old">古い順</option>
-                    </select>
-                </div>
-            </div>
-            <div class="grid" id="grid"></div>
-        </section>
-    </main>
+  <section id="games" aria-label="ゲーム一覧">
+    <div class="bar"><div class="chips" id="chips"></div>
+      <select id="sort" aria-label="並び替え"><option value="new">新しい順</option><option value="old">古い順</option></select></div>
+    <ul class="grid" id="grid"></ul>
+  </section>
+</main>
 
-    <footer>
-        <div class="wrap">
-            <div class="links">
-                <a href="https://x.com/shjuno_" target="_blank" rel="noopener">X</a>
-                <a href="https://www.freem.ne.jp/brand/17395" target="_blank" rel="noopener">ふりーむ！</a>
-                <a href="https://shjuno.itch.io/" target="_blank" rel="noopener">itch.io</a>
-                <a href="https://note.com/shjuno" target="_blank" rel="noopener">note</a>
-                <a href="https://shjuno-git.github.io/" target="_blank" rel="noopener">GitHub</a>
-            </div>
-            <div>© shjuno</div>
-        </div>
-    </footer>
+<footer><div class="wrap">
+  <nav><a href="https://x.com/shjuno_" target="_blank" rel="noopener">X</a><a href="https://www.freem.ne.jp/brand/17395" target="_blank" rel="noopener">ふりーむ！</a><a href="https://shjuno.itch.io/" target="_blank" rel="noopener">itch.io</a><a href="https://note.com/shjuno" target="_blank" rel="noopener">note</a><a href="https://shjuno-git.github.io/" target="_blank" rel="noopener">GitHub</a></nav>
+  © shjuno
+</div></footer>
 
-    <script>
-        // ===== ゲームデータ =====
-        // id: kshukshu.comのフォルダ名／ num: 作品の通し番号（GitHub Pagesの /g/NNN/ になる。一度振ったら変えない）／ ghOnly: GitHub Pagesにだけ置いた作品（kshukshu.comからもGitHub Pagesへ）／ ver: GitHub Pagesに置いたリメイク版の版番号（リメイク版があれば2、なければ省略）／ date: 公開年月（一覧の表示用）／ remake: リメイク作品（バッジ表示）／ remakeDate: リメイク公開年月（PCのみ表示）／ engine: JavaScript以外の場合のみ記入
-        const GAMES = [
-            { id: "yoketene", num: "030", title: "よけて寝", desc: "イノシシの突進をよけて、ぶつけ合わせて寝かしつけるアクション", genre: "アクション", date: "2026-12", img: "linkcard_yoketene.png", ghOnly: true },
-            { id: "tappi", num: "029", title: "あつまれたっピッ！", desc: "笛をピッ！と鳴らして、同じ動物を4匹あつめるパズル", genre: "パズル", date: "2026-12", img: "linkcard_tappi.png", ghOnly: true },
-            { id: "sui", num: "028", title: "スイの証言", desc: "船のAIは、やさしい声で嘘をつく。会話を通じて真相に迫る。", genre: "ノベル", date: "2026-12", img: "linkcard_sui.png", ghOnly: true },
-            { id: "hitsuji", num: "027", title: "いつものひつじ", desc: "柵をとぶひつじを数えて眠ろう。いつもと違うひつじはオオカミの変装！", genre: "アクション", date: "2026-12", img: "linkcard_hitsuji.png", ghOnly: true },
-            { id: "ikimon", num: "026", title: "ワシが決めた！", desc: "荷物をかき混ぜて合体。遊び方のクセで、博士が相棒イキモンを診断！", genre: "その他", date: "2026-11", img: "linkcard_ikimon.png", ghOnly: true },
-            { id: "slime", num: "025", title: "かける！ぷるんスライム橋", desc: "描いた線がスライムに。積んでぷるんで、5人を向こう岸へ！", genre: "パズル", date: "2026-11", img: "linkcard_slime.png", ghOnly: true },
-            { id: "probomb", num: "024", title: "手さぐり爆弾解除", desc: "探針で中の形をなぞって、爆弾の型番を見抜こう！", genre: "パズル", date: "2026-11", img: "linkcard_probomb.png", ghOnly: true },
-            { id: "duck", num: "023", title: "つなげてアヒルメーカー", desc: "2匹をつなげてお題のアヒルを作ったり、着せ替えたりしよう！", genre: "パズル", date: "2026-11", img: "linkcard_duck.png", ghOnly: true },
-            { id: "kurage", num: "022", title: "バイバイクラゲ", desc: "水鉄砲で倍々に増えるクラゲを退治しよう！", genre: "アクション", date: "2026-10", img: "linkcard_kurage.png" },
-            { id: "kiki", num: "021", title: "機器一発！", desc: "表裏を見極めて、機器を一発で接続しよう！", genre: "アクション", engine: "Godot", date: "2026-09", img: "linkcard_kiki.png" },
-            { id: "meteor", num: "020", title: "受けとメテオ！", desc: "タップで隕石を操作、器で受け止めよう！", genre: "アクション", date: "2026-08", img: "linkcard_meteor.png" },
-            { id: "bunny", num: "019", title: "逃げウサ囲み～Bunny Sweeper～", desc: "数字を頼りに移動して、ウサギを囲んで捕まえよう！", genre: "パズル", date: "2026-07", img: "linkcard_bunny.png" },
-            { id: "water", num: "018", title: "ポンプでポップにボールイン", desc: "3つのポンプでボールを操作、ゴールにシュートだ！", genre: "その他", date: "2026-06", img: "linkcard_water.png" },
-            { id: "fruits", num: "017", title: "ずらして ちぎって 大収穫！", desc: "果物を左右にずらして、端でちぎって、大収穫しよう！", genre: "パズル", date: "2026-05", img: "linkcard_fruits.png" },
-            { id: "himo", num: "016", title: "囲って、ひも犬", desc: "スライドでひも犬を操作して敵やアイテムを囲おう！", genre: "アクション", date: "2026-04", img: "linkcard_himo.png" },
-            { id: "piyo", num: "015", title: "ぴよこの飛行訓練", desc: "ぴよこは目を閉じて飛ぶ！ゴールまで導こう。", genre: "アクション", date: "2026-03", img: "linkcard_piyo.png" },
-            { id: "yasai", num: "014", title: "ピッタリパワーでヤサイ抜き！", desc: "パワーゲージをタップで止めて、ヤサイを引っこ抜こう！", genre: "アクション", date: "2026-02", img: "linkcard_yasai.png" },
-            { id: "make21", num: "013", title: "CHANGE & MAKE 21", desc: "-6～6のカードで手札と山札を交換して21を作ろう！", genre: "パズル", date: "2026-01", img: "linkcard_make21.png" },
-            { id: "ryote", num: "012", title: "両手で豆パリィ！", desc: "両手で左右のバーを操作して豆を鬼にぶつけよう！", genre: "アクション", date: "2025-12", img: "linkcard_ryote.png", remakeImg: "linkcard_ryote_remake.png", remake: true, remakeDate: "2026-11", ver: 2 },
-            { id: "gcp", num: "011", title: "消して100ぐちぱ！", desc: "ぐちぱを繋げて目指せ100ぐちぱ！", genre: "パズル", date: "2025-11", img: "linkcard_gcp.png", remakeImg: "linkcard_gcp_remake.png", remake: true, remakeDate: "2026-10", ver: 2 },
-            { id: "nige", num: "010", title: "１分逃げて！", desc: "迫りくる攻撃から１分間逃げ切って！", genre: "アクション", date: "2025-10", img: "linkcard_nige.png", remakeImg: "linkcard_nige_remake.png", remake: true, remakeDate: "2026-10", ver: 2 },
-            { id: "fish", num: "009", title: "Fish and Chips", desc: "マネキンを飛ばしてFishとChipをGetしよう", genre: "アクション", engine: "Unity", date: "2025-09", img: "linkcard_fish.png", remakeImg: "linkcard_fish_remake.png", remake: true, remakeDate: "2026-10", ver: 2 },
-            { id: "kuji", num: "008", title: "豪運くじびき", desc: "1/1024の当たりを引こう。経験値で強化だ！", genre: "その他", date: "2025-08", img: "linkcard_kuji.png", remakeImg: "linkcard_kuji_remake.png", remake: true, remakeDate: "2026-10", ver: 2 },
-            { id: "sansu", num: "007", title: "いい加減さんすう", desc: "数字を計算してゴールと同じ数字をつくろう！", genre: "パズル", date: "2025-07", img: "linkcard_sansu.png", remakeImg: "linkcard_sansu_remake.png", remake: true, remakeDate: "2026-09", ver: 2 },
-            { id: "yokeroke", num: "006", title: "タッチ★よけロケ！", desc: "タッチで避けてゴールを目指そう！", genre: "アクション", date: "2025-06", img: "linkcard_yokerocket.png", remakeImg: "linkcard_yokerocket_remake.png", remake: true, remakeDate: "2026-09", ver: 2 },
-            { id: "ogiyahagi", num: "005", title: "荻や萩-OgiYaHagi-", desc: "OGIやHAGIを仕分けよう。決めろOGIYAHAGI！", genre: "アクション", date: "2025-05", img: "linkcard_ogiyahagi.png", remake: true, remakeDate: "2026-09", ver: 2 },
-            { id: "plus5", num: "004", title: "足して５！～または同じ数字で消すパズル～", desc: "２つの数字を組み合わせて、全消しを狙おう！", genre: "パズル", date: "2025-04", img: "linkcard_plus5.png", remakeImg: "linkcard_plus5_remake.png", remake: true, remakeDate: "2026-09", ver: 2 },
-            { id: "nibungi", num: "003", title: "二分木クイズ", desc: "二分木の？に入る数字を当てよう！", genre: "パズル", date: "2025-03", img: "linkcard_nibungi.png", remakeImg: "linkcard_nibungi_remake.png", remake: true, remakeDate: "2026-08", ver: 2 },
-            { id: "fufukosho", num: "002", title: "フーフーコショー", desc: "プチプチ感覚でコショウをお掃除だ！", genre: "アクション", date: "2025-02", img: "linkcard_fufukosho.png", remake: true, remakeDate: "2026-08", ver: 2 },
-            { id: "goenball", num: "001", title: "５円はスルー、ボールは打つ！", desc: "ボールを打ち返して５円玉を集めよう！", genre: "アクション", date: "2025-01", img: "linkcard_goen.png", remake: true, remakeDate: "2026-08", ver: 2 },
-        ];
+<!-- common/top/ を直したら、?v= の数字を1つ増やす（ブラウザに残った古いファイルを使わせないため） -->
+<script>
+// このページは kshukshu の _kit/toppage.py が作る。見た目や動きは ../kshukshu_site/index.html を直して作り直す（GAMES の行はここが本物）
+const GAMES = [
+  { id: "yoketene", num: "030", title: "よけて寝", desc: "イノシシの突進をよけて、ぶつけ合わせて寝かしつけるアクション", genre: "アクション", date: "2026-12", img: "linkcard_yoketene.png", ghOnly: true },
+  { id: "tappi", num: "029", title: "あつまれたっピッ！", desc: "笛をピッ！と鳴らして、同じ動物を4匹あつめるパズル", genre: "パズル", date: "2026-12", img: "linkcard_tappi.png", ghOnly: true },
+  { id: "sui", num: "028", title: "スイの証言", desc: "船のAIは、やさしい声で嘘をつく。会話を通じて真相に迫る。", genre: "ノベル", date: "2026-12", img: "linkcard_sui.png", ghOnly: true },
+  { id: "hitsuji", num: "027", title: "いつものひつじ", desc: "柵をとぶひつじを数えて眠ろう。いつもと違うひつじはオオカミの変装！", genre: "アクション", date: "2026-12", img: "linkcard_hitsuji.png", ghOnly: true },
+  { id: "ikimon", num: "026", title: "ワシが決めた！", desc: "荷物をかき混ぜて合体。遊び方のクセで、博士が相棒イキモンを診断！", genre: "その他", date: "2026-11", img: "linkcard_ikimon.png", ghOnly: true },
+  { id: "slime", num: "025", title: "かける！ぷるんスライム橋", desc: "描いた線がスライムに。積んでぷるんで、5人を向こう岸へ！", genre: "パズル", date: "2026-11", img: "linkcard_slime.png", ghOnly: true },
+  { id: "probomb", num: "024", title: "手さぐり爆弾解除", desc: "探針で中の形をなぞって、爆弾の型番を見抜こう！", genre: "パズル", date: "2026-11", img: "linkcard_probomb.png", ghOnly: true },
+  { id: "duck", num: "023", title: "つなげてアヒルメーカー", desc: "2匹をつなげてお題のアヒルを作ったり、着せ替えたりしよう！", genre: "パズル", date: "2026-11", img: "linkcard_duck.png", ghOnly: true },
+  { id: "kurage", num: "022", title: "バイバイクラゲ", desc: "水鉄砲で倍々に増えるクラゲを退治しよう！", genre: "アクション", date: "2026-10", img: "linkcard_kurage.png" },
+  { id: "kiki", num: "021", title: "機器一発！", desc: "表裏を見極めて、機器を一発で接続しよう！", genre: "アクション", engine: "Godot", date: "2026-09", img: "linkcard_kiki.png" },
+  { id: "meteor", num: "020", title: "受けとメテオ！", desc: "タップで隕石を操作、器で受け止めよう！", genre: "アクション", date: "2026-08", img: "linkcard_meteor.png" },
+  { id: "bunny", num: "019", title: "逃げウサ囲み～Bunny Sweeper～", desc: "数字を頼りに移動して、ウサギを囲んで捕まえよう！", genre: "パズル", date: "2026-07", img: "linkcard_bunny.png" },
+  { id: "water", num: "018", title: "ポンプでポップにボールイン", desc: "3つのポンプでボールを操作、ゴールにシュートだ！", genre: "その他", date: "2026-06", img: "linkcard_water.png" },
+  { id: "fruits", num: "017", title: "ずらして ちぎって 大収穫！", desc: "果物を左右にずらして、端でちぎって、大収穫しよう！", genre: "パズル", date: "2026-05", img: "linkcard_fruits.png" },
+  { id: "himo", num: "016", title: "囲って、ひも犬", desc: "スライドでひも犬を操作して敵やアイテムを囲おう！", genre: "アクション", date: "2026-04", img: "linkcard_himo.png" },
+  { id: "piyo", num: "015", title: "ぴよこの飛行訓練", desc: "ぴよこは目を閉じて飛ぶ！ゴールまで導こう。", genre: "アクション", date: "2026-03", img: "linkcard_piyo.png" },
+  { id: "yasai", num: "014", title: "ピッタリパワーでヤサイ抜き！", desc: "パワーゲージをタップで止めて、ヤサイを引っこ抜こう！", genre: "アクション", date: "2026-02", img: "linkcard_yasai.png" },
+  { id: "make21", num: "013", title: "CHANGE & MAKE 21", desc: "-6～6のカードで手札と山札を交換して21を作ろう！", genre: "パズル", date: "2026-01", img: "linkcard_make21.png" },
+  { id: "ryote", num: "012", title: "両手で豆パリィ！", desc: "両手で左右のバーを操作して豆を鬼にぶつけよう！", genre: "アクション", date: "2025-12", img: "linkcard_ryote.png", remakeImg: "linkcard_ryote_remake.png", remake: true, remakeDate: "2026-11", ver: 2 },
+  { id: "gcp", num: "011", title: "消して100ぐちぱ！", desc: "ぐちぱを繋げて目指せ100ぐちぱ！", genre: "パズル", date: "2025-11", img: "linkcard_gcp.png", remakeImg: "linkcard_gcp_remake.png", remake: true, remakeDate: "2026-10", ver: 2 },
+  { id: "nige", num: "010", title: "１分逃げて！", desc: "迫りくる攻撃から１分間逃げ切って！", genre: "アクション", date: "2025-10", img: "linkcard_nige.png", remakeImg: "linkcard_nige_remake.png", remake: true, remakeDate: "2026-10", ver: 2 },
+  { id: "fish", num: "009", title: "Fish and Chips", desc: "マネキンを飛ばしてFishとChipをGetしよう", genre: "アクション", engine: "Unity", date: "2025-09", img: "linkcard_fish.png", remakeImg: "linkcard_fish_remake.png", remake: true, remakeDate: "2026-10", ver: 2 },
+  { id: "kuji", num: "008", title: "豪運くじびき", desc: "1/1024の当たりを引こう。経験値で強化だ！", genre: "その他", date: "2025-08", img: "linkcard_kuji.png", remakeImg: "linkcard_kuji_remake.png", remake: true, remakeDate: "2026-10", ver: 2 },
+  { id: "sansu", num: "007", title: "いい加減さんすう", desc: "数字を計算してゴールと同じ数字をつくろう！", genre: "パズル", date: "2025-07", img: "linkcard_sansu.png", remakeImg: "linkcard_sansu_remake.png", remake: true, remakeDate: "2026-09", ver: 2 },
+  { id: "yokeroke", num: "006", title: "タッチ★よけロケ！", desc: "タッチで避けてゴールを目指そう！", genre: "アクション", date: "2025-06", img: "linkcard_yokerocket.png", remakeImg: "linkcard_yokerocket_remake.png", remake: true, remakeDate: "2026-09", ver: 2 },
+  { id: "ogiyahagi", num: "005", title: "荻や萩-OgiYaHagi-", desc: "OGIやHAGIを仕分けよう。決めろOGIYAHAGI！", genre: "アクション", date: "2025-05", img: "linkcard_ogiyahagi.png", remake: true, remakeDate: "2026-09", ver: 2 },
+  { id: "plus5", num: "004", title: "足して５！～または同じ数字で消すパズル～", desc: "２つの数字を組み合わせて、全消しを狙おう！", genre: "パズル", date: "2025-04", img: "linkcard_plus5.png", remakeImg: "linkcard_plus5_remake.png", remake: true, remakeDate: "2026-09", ver: 2 },
+  { id: "nibungi", num: "003", title: "二分木クイズ", desc: "二分木の？に入る数字を当てよう！", genre: "パズル", date: "2025-03", img: "linkcard_nibungi.png", remakeImg: "linkcard_nibungi_remake.png", remake: true, remakeDate: "2026-08", ver: 2 },
+  { id: "fufukosho", num: "002", title: "フーフーコショー", desc: "プチプチ感覚でコショウをお掃除だ！", genre: "アクション", date: "2025-02", img: "linkcard_fufukosho.png", remake: true, remakeDate: "2026-08", ver: 2 },
+  { id: "goenball", num: "001", title: "５円はスルー、ボールは打つ！", desc: "ボールを打ち返して５円玉を集めよう！", genre: "アクション", date: "2025-01", img: "linkcard_goen.png", remake: true, remakeDate: "2026-08", ver: 2 },
+];
 
-        // リメイク版専用の画像があればそちらを優先（旧画像は残す）
-        const imgOf = g => `./images/thumbnail/${g.remakeImg || g.img}`;
+// ===== リンク先 ===== 作品番号と版番号で置く：/g/NNN/vN/（v1=初版、v2=リメイク版。リメイクなし作品はv1のみ）
+const gameDir = (g, v) => `g/${g.num}/v${v}/`;
+const imgOf = (g, root) => `${root}images/thumbnail/${g.remakeImg || g.img}`;
+const oldUrlOf = (g, root) => root + gameDir(g, 1);
+const playOf = (g, root) => root + gameDir(g, g.ver || 1);
+</script>
+<script src="./common/top/sprite/data.js?v=1"></script>
+<script src="./common/top/reactions.js?v=1"></script>
+<script>
+"use strict";
+const ROOT = "./";
+const $ = id => document.getElementById(id);
+const thumb = g => `./common/top/thumb/${g.id}.jpg`;   // 640px に縮めた軽い画像。無い作品は元の画像を使う
+const fallback = img => { const g = GAMES.find(x => img.src.endsWith(`/top/thumb/${x.id}.jpg`)); if (g) img.src = imgOf(g, ROOT); };
+document.addEventListener("error", e => { if (e.target.tagName === "IMG") fallback(e.target); }, true);
+const short = g => g.title.split("～")[0];
+const pic = g => `<a class="pic" data-id="${g.id}" href="${playOf(g, ROOT)}"><img src="${thumb(g)}" alt="${g.title}" width="640" height="336" loading="lazy" draggable="false"></a>`;
 
-        // ===== 公開先 =====
-        // 同じindex.htmlをkshukshu.comとGitHub Pagesの両方に置く。開いているサイトに応じてリンク先を切り替える
-        // GitHub Pagesは作品番号と版番号で置く：/g/NNN/vN/（v1=初版、v2=リメイク版。リメイクなし作品はv1のみ）
-        // （動作確認用に ?site=gh を付けるとGitHub Pagesとして表示する）
-        const KS = "https://kshukshu.com/";
-        const GH = "https://shjuno-git.github.io/";
-        const ON_GH = location.hostname.endsWith("github.io") || new URLSearchParams(location.search).get("site") === "gh";
-        const gameDir = (g, v) => `g/${g.num}/v${v}/`;
-        const remakeUrl = g => g.ver > 1 ? (ON_GH ? `./${gameDir(g, g.ver)}` : `${GH}${gameDir(g, g.ver)}`) : null;
-        const urlOf = g => ON_GH ? `./${gameDir(g, 1)}` : g.ghOnly ? `${GH}${gameDir(g, 1)}` : `${KS}${g.id}/`; // 旧版（リメイクがなければ通常版）
-        const playOf = g => remakeUrl(g) || urlOf(g);
-        const fmtDate = d => d.replace("-", ".");
-        const titleOf = g => g.title + (g.engine ? `<span class="engine">（${g.engine}）</span>` : "");
+/* ---- 一覧 ---- */
+$("n").textContent = GAMES.length;
+const newest = GAMES[0];
+$("latest").innerHTML = `${pic(newest)}<div class="cap"><a href="${playOf(newest, ROOT)}">${newest.title}<small>${newest.desc}</small></a></div>`;
+let genre = "すべて";
+function chips() {
+  $("chips").innerHTML = ["すべて", "アクション", "パズル", "ノベル", "その他", "リメイク"].map(x => `<button class="chip" type="button" aria-pressed="${x === genre}">${x}</button>`).join("");
+}
+$("chips").onclick = e => { const b = e.target.closest("button"); if (b) { genre = b.textContent; chips(); grid(); [...$("chips").children].find(x => x.textContent === genre).focus({ preventScroll: true }); } };
+$("sort").onchange = grid;
+function grid() {
+  const L = GAMES.filter(g => genre === "すべて" || g.genre === genre || (genre === "リメイク" && g.remake));
+  if ($("sort").value === "old") L.reverse();
+  $("grid").innerHTML = L.map(g => `<li>${pic(g)}<h3><a href="${playOf(g, ROOT)}">${short(g)}</a></h3><p>${g.genre}・${g.date.replace("-", ".")}${g.ver > 1 ? `　<a href="${oldUrlOf(g, ROOT)}">旧版</a>` : ""}</p></li>`).join("");
+}
+chips(); grid();
 
-        let genre = "すべて";
-        let sort = "new";
+/* ---- さわると動く ----
+   PC: のせると動く。クリックですぐ開く
+   スマホ: さわった瞬間に動く。横になぞると、となりも動く。タップなら、少し見せてから開く */
+const picAt = (x, y) => document.elementFromPoint(x, y)?.closest(".pic");
+let last = null;
+document.addEventListener("pointerover", e => { const a = e.target.closest?.(".pic"); if (e.pointerType === "mouse" && a && !a.contains(e.relatedTarget)) react(a, a.dataset.id, e.clientX, e.clientY); });
+document.addEventListener("pointerdown", e => { const a = e.target.closest(".pic"); last = a; if (a && e.pointerType !== "mouse") react(a, a.dataset.id, e.clientX, e.clientY); });
+document.addEventListener("touchmove", e => { if (e.target.closest(".pull")) return; const t = e.touches[0], a = picAt(t.clientX, t.clientY); if (a && a !== last) { last = a; react(a, a.dataset.id, t.clientX, t.clientY); } }, { passive: true });
+document.addEventListener("focusin", e => { if (e.target.matches(".pic:focus-visible")) react(e.target, e.target.dataset.id); });
+document.addEventListener("contextmenu", e => { if (e.pointerType === "touch" && e.target.closest(".pic")) e.preventDefault(); });
+document.addEventListener("click", e => {
+  const a = e.target.closest(".pic"); if (!a || e.pointerType === "mouse" || !e.pointerType || !a._on || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); setTimeout(() => { location.href = a.href; }, 550);
+});
 
-        // 最新作
-        function renderLatest() {
-            const g = [...GAMES].sort((a, b) => b.date.localeCompare(a.date))[0];
-            document.getElementById("latest").innerHTML = `
-                <a href="${playOf(g)}"><img src="${imgOf(g)}" alt="${g.title}"></a>
-                <div class="body">
-                    <div class="tag-new">NEW 最新作</div>
-                    <h2>${titleOf(g)}</h2>
-                    <p>${g.desc}</p>
-                    <div class="actions">
-                        <a class="btn${g.remake ? " remake" : ""}" href="${playOf(g)}">遊ぶ</a>
-                        ${g.ver > 1 ? `<a class="btn-sub" href="${urlOf(g)}">旧版で遊ぶ</a>` : ""}
-                    </div>
-                </div>`;
-        }
+/* ---- 今日の1本（くじ） ----
+   右下の角をつまんで引くと、紙が折れてめくれる。タップだけでもめくれる。全作品が出るまで同じものは出ない。
+   1枚目はくじの紙。2枚目からは、いま出ているゲームの絵そのものがめくれて、下から次のゲームが出る */
+{
+  const box = $("kuji"), cv = box.querySelector("canvas"), g = cv.getContext("2d"), btn = box.querySelector("button"), won = $("won"), PAD = 24;
+  let w, h, dpr, front, P = null, raf = 0, drag = null, bag = [], shown = null, next, busy = false, more = false;
+  const under = new Image(); under.onload = () => draw(); under.onerror = () => fallback(under);
+  const draw1 = () => { if (!bag.length) bag = GAMES.map(x => x.id).filter(x => x !== shown?.id && x !== newest.id).sort(() => Math.random() - .5); const id = bag.pop(); return GAMES.find(x => x.id === id); };
 
-        // ジャンルボタン
-        function renderChips() {
-            const genres = ["すべて", "リメイク", "アクション", "パズル", "ノベル", "その他"];
-            const el = document.getElementById("chips");
-            el.innerHTML = genres.map(x =>
-                `<button class="chip${x === "リメイク" ? " remake" : ""}${x === genre ? " active" : ""}" data-genre="${x}">${x}</button>`).join("");
-            el.querySelectorAll(".chip").forEach(b => b.onclick = () => {
-                genre = b.dataset.genre;
-                renderChips();
-                renderGrid();
-            });
-        }
+  function paper() { // くじの表。生成り紙に朱の枠
+    front = document.createElement("canvas"); front.width = w * dpr; front.height = h * dpr; const c = front.getContext("2d"); c.scale(dpr, dpr); const u = w / 340;
+    c.beginPath(); c.roundRect(0, 0, w, h, 8 * u); c.clip(); c.fillStyle = "#fbf3df"; c.fillRect(0, 0, w, h);
+    c.fillStyle = "#d8432f"; c.fillRect(0, 0, w, 15 * u); c.fillRect(0, h - 15 * u, w, 15 * u);
+    c.fillStyle = "#fbf3df"; for (let x = 6 * u; x < w; x += 16 * u) for (const y of [7.5 * u, h - 7.5 * u]) { c.beginPath(); c.arc(x, y, 3 * u, 0, 7); c.fill(); }
+    c.textAlign = "center"; c.textBaseline = "middle"; const F = s => `900 ${s * u}px "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif`;
+    c.fillStyle = "#d8432f"; [["く", -52], ["じ", 52]].forEach(([s, x]) => { c.beginPath(); c.arc(w / 2 + x * u, h / 2 - 9 * u, 44 * u, 0, 7); c.fill(); c.fillStyle = "#fbf3df"; c.font = F(56); c.fillText(s, w / 2 + x * u, h / 2 - 7 * u); c.fillStyle = "#d8432f"; });
+    c.fillStyle = "#6b3a2c"; c.font = `bold ${13 * u}px "Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif`; c.fillText("角をつまんで、めくってね", w / 2, h - 31 * u);
+  }
+  function size() { w = box.clientWidth; h = w * 630 / 1200; dpr = Math.min(2, devicePixelRatio || 1); cv.width = (w + 2 * PAD) * dpr; cv.height = (h + 2 * PAD) * dpr; paper(); draw(); }
 
-        // 一覧
-        function renderGrid() {
-            const list = GAMES
-                .filter(g => genre === "すべて" || g.genre === genre || (genre === "リメイク" && g.remake))
-                .sort((a, b) => sort === "new" ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date));
-            document.getElementById("count").textContent = `${list.length}作品　`;
-            document.getElementById("grid").innerHTML = list.map(g => `
-                <article class="card">
-                    <a class="thumb" href="${playOf(g)}">
-                        <img src="${imgOf(g)}" alt="${g.title}" loading="lazy">
-                        ${g.remake ? `<span class="badge">リメイク</span>` : ""}
-                    </a>
-                    <div class="body">
-                        <h3>${titleOf(g)}</h3>
-                        <p>${g.desc}</p>
-                        <div class="meta"><span>${g.genre}</span><span>${fmtDate(g.date)}</span>${g.remakeDate ? `<span class="remake-date" title="リメイク公開年月">${fmtDate(g.remakeDate)}</span>` : ""}</div>
-                        <div class="actions">
-                            <a class="btn${g.remake ? " remake" : ""}" href="${playOf(g)}">遊ぶ</a>
-                            ${g.ver > 1 ? `<a class="btn-sub" href="${urlOf(g)}">旧版</a>` : ""}
-                        </div>
-                    </div>
-                </article>`).join("");
-        }
-
-        document.getElementById("sort").onchange = e => { sort = e.target.value; renderGrid(); };
-
-        renderLatest();
-        renderChips();
-        renderGrid();
-    </script>
+  /* 右下の角 C を P まで持ってきたとき、C と P のまん中を通る線で紙が折れる */
+  function half(path, nx, ny, m, keep) { const R = [[0, 0], [w, 0], [w, h], [0, h]], o = []; for (let i = 0; i < 4; i++) { const a = R[i], b = R[(i + 1) % 4], da = (a[0] * nx + a[1] * ny - m) * keep, db = (b[0] * nx + b[1] * ny - m) * keep; if (da >= 0) o.push(a); if (da * db < 0) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } path.beginPath(); o.forEach(p => path.lineTo(...p)); path.closePath(); return o.length > 2; }
+  function draw() {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w + 2 * PAD, h + 2 * PAD); g.translate(PAD, PAD);
+    const p = P || [w - w * .085, h - h * .13], dx = w - p[0], dy = h - p[1], L = Math.hypot(dx, dy) || 1, nx = dx / L, ny = dy / L, m = (w + p[0]) / 2 * nx + (h + p[1]) / 2 * ny;
+    g.save(); if (half(g, nx, ny, m, -1)) { g.clip(); if (!shown) g.drawImage(front, 0, 0, w, h); } g.restore();   // 2枚目からの表は、下にある本物の絵がそのまま見えている
+    // 下から出てくる次の絵と、折れ目の影
+    g.save(); g.beginPath(); g.roundRect(0, 0, w, h, 8); g.clip(); if (half(g, nx, ny, m, 1)) { g.clip(); if (under.complete && under.naturalWidth) g.drawImage(under, 0, 0, w, h); else { g.fillStyle = "#3a3d5c"; g.fillRect(0, 0, w, h); } const s = g.createLinearGradient(nx * m, ny * m, nx * (m + 22), ny * (m + 22)); s.addColorStop(0, "rgba(0,0,0,.45)"); s.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = s; g.fillRect(0, 0, w, h); } g.restore();
+    // 裏返った紙：折れ線で鏡うつし
+    g.save(); g.transform(1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny, 2 * m * nx, 2 * m * ny);
+    if (half(g, nx, ny, m, 1)) { g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 10 * dpr; g.fillStyle = "#e9dcbb"; g.fill(); g.shadowColor = "transparent"; const s = g.createLinearGradient(nx * m, ny * m, nx * (m + L / 2), ny * (m + L / 2)); s.addColorStop(0, "#c9b88f"); s.addColorStop(.25, "#f6ecd2"); s.addColorStop(1, "#eadfc2"); g.fillStyle = s; g.fill(); } g.restore();
+  }
+  function go(to, sec, done) { cancelAnimationFrame(raf); const a = P || [w - w * .085, h - h * .13]; let t0; const f = now => { t0 ||= now; const t = Math.min(1, (now - t0) / 1000 / sec), e = t * t * (3 - 2 * t); P = [a[0] + (to[0] - a[0]) * e, a[1] + (to[1] - a[1]) * e]; draw(); if (t < 1) raf = requestAnimationFrame(f); else done?.(); }; raf = requestAnimationFrame(f); }
+  function ready() { next = draw1(); P = null; under.src = thumb(next); draw(); }
+  function turn() { box.classList.add("turn"); won._hold = won._cut = true; }                       // めくり始め：動いている絵を止める
+  function rest() { box.classList.remove("turn"); won._hold = false; }
+  function open() {
+    if (busy) { more = true; return; }
+    busy = true; turn();
+    go([-w * 1.25, -h * .9], calm.matches ? .01 : shown ? .38 : .5, async () => {
+      const im = won.querySelector("img"); im.src = thumb(next); im.alt = next.title; try { await im.decode(); } catch { fallback(im); }   // 絵が用意できてから入れ替える（ちらつき防止）
+      shown = next; won.dataset.id = shown.id; won.href = $("wonName").href = playOf(shown, ROOT); $("wonName").innerHTML = `${short(shown)}<small>${shown.desc}</small>`;
+      box.classList.add("shown"); btn.setAttribute("aria-label", "次の1本をめくる"); $("again").hidden = false; busy = false; ready(); rest();
+      if (more) { more = false; open(); return; }
+      const id = shown.id; setTimeout(() => { if (shown.id === id && !busy && !drag?.moved) react(won, id); }, 150);
+    });
+  }
+  btn.onpointerdown = e => { if (busy) return; cancelAnimationFrame(raf); const b = box.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, l: b.left, t: b.top, moved: false }; btn.setPointerCapture(e.pointerId); };
+  btn.onpointermove = e => {
+    if (!drag) return; if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    drag.moved = true; turn(); P = [Math.min(w - 8, w - 26 + (e.clientX - drag.x) * 1.25), Math.min(h - 6, h - 20 + (e.clientY - drag.y) * 1.25)]; draw();
+  };
+  const end = e => { if (!drag) return; const d = drag; drag = null; if (!d.moved && (e.type === "pointerup" || !P)) return; if (e.type === "pointerup" && Math.hypot(w - P[0], h - P[1]) > w * .5) { open(); } else go([w - w * .085, h - h * .13], .25, () => { P = null; rest(); draw(); }); skip = true; setTimeout(() => { skip = false; }, 50); };
+  let skip = false; btn.onpointerup = end; btn.onpointercancel = end;
+  btn.onclick = () => { if (!skip) open(); };
+  $("again").onclick = open;
+  size(); ready(); new ResizeObserver(() => { if (box.clientWidth !== w) size(); }).observe(box);
+}
+</script>
 </body>
-
 </html>
