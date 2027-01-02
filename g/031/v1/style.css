@@ -1,0 +1,4 @@
+@font-face { font-family: PoiMaru; src: url(fonts/poimaru.woff) format('woff'); font-weight: 900 }
+html, body { margin: 0; height: 100%; background: #f7d9d3; overflow: hidden; touch-action: none }
+body { display: flex; align-items: center }
+canvas { display: block; flex: none; margin: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent }
