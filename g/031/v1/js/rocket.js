@@ -272,6 +272,18 @@
     A.cloth(c, A.rr(ex - W, ey - 17, W * 2, 34, 12), win ? HOT : '#ffffff', { s: win ? RED : '#ff9fae', k: .93, ky: .76, x: ex, y: ey }); A.text(c, win ? (B ? 'これで すいこめる！' : 'これで 満タン！') : B && k.dmg ? k.dmg + 'こ はがせる' : k.sum + 'こ とれる', ex, ey, win ? 15 : 14, win ? RED : INK);
   }
   const begging = () => dread > .05 && !pull && st.fires > 0 && state === 'play';
+  // 何ステージ目か: 名前と、終わった所=星・今いる所=赤い丸・さいご=ごみ大王 の道
+  function steps() {
+    const k = st.k, N = S.LAST + 1, name = S.place(k).name; if (k > S.LAST) return A.text(c, name + (streak ? '　れんぞく ' + streak : ''), 180, 15, 15, INK);
+    A.text(c, name, 86, 15.5, LANG.en && k === S.LAST ? 16.5 : 19, INK);
+    const x0 = 149, gap = 21, won = !/play|end|fly/.test(state), X = i => x0 + i * gap; A.line(c, [[x0, 15], [X(N - 1), 15]], '#ecd3c6', 4); if (k) A.line(c, [[x0, 15], [X(k), 15]], HOT, 4);
+    for (let i = 0; i < N; i++) { const on = i === k, z = on ? 1 + Math.sin(T * 5) * .07 : 1, x = X(i);
+      if (i < k || on && won) { A.ell(c, x, 15, 8 * z, 8 * z, '#e8a51c'); star(x, 15, 3, 6.6 * z, 5, PAPER, -1.571); continue; }
+      if (on) { A.ell(c, x, 15, 10 * z, 10 * z, RED); A.ell(c, x, 15, 7 * z, 7 * z, PAPER); } else A.ell(c, x, 15, 7, 7, '#ecd3c6');
+      if (i === N - 1) { A.ell(c, x, 16, 5.4, 5, '#8a63c7'); c.fillStyle = '#e8a51c'; c.beginPath(); for (const [u, v] of [[-5, 12.5], [-5, 6.5], [-2.3, 9], [0, 5.5], [2.3, 9], [5, 6.5], [5, 12.5]]) c.lineTo(x + u, v); c.fill(); A.ell(c, x - 2, 16, .9, 1.2, PAPER); A.ell(c, x + 2, 16, .9, 1.2, PAPER); }
+      else if (on) A.ell(c, x, 15, 3.6, 3.6, RED); }
+    if (streak) A.text(c, 'れんぞく ' + streak, 296, 15.5, 11, '#9a7a72');
+  }
   function hud() { panel(); if (!begging()) return; // 点火の子が 跳ねて 呼ぶ
     const all = st.stage + st.fires, from = Math.max(0, Math.min(st.stage - 1, all - 6)); const x = 30 + (st.stage - from) * (all > 4 ? 42 : 50), h = Math.abs(Math.sin(T * 6)), side = x < 200 ? 1 : -1; A.ell(c, x, 628, 20 - h * 6, 4, 'rgba(0,0,0,.25)'); can(x, 596 - h * 11 * dread, 1.5 + .3 * dread, true); bubble('いけるよ！', x + side * 70, 560, x + side * 14, 578, 14);
   }
@@ -280,10 +292,10 @@
     // 3段ロケット: 使った段は燃えがら、次に使う段は大きく
     const all = st.stage + st.fires; const from = Math.max(0, Math.min(st.stage - 1, all - 6)); for (let i = from; i < Math.min(all, from + 6); i++) { const x = 30 + (i - from) * (all > 4 ? 42 : 50), on = i >= st.stage, nx = i === st.stage; if (nx && begging()) continue; can(x, 594, (nx ? 1.45 + Math.sin(T * 6) * .07 : 1.15), on); A.text(c, i + 1 + '回', x, 627, nx ? 15 : 12, nx ? RED : on ? INK : '#b99f96'); }
     if (state !== 'end') { A.cloth(c, A.rr(277, 590, 76, 42, 12), '#bfe6dc', { s: PAPER, k: .9, ky: .8, x: 315, y: 611 }); A.text(c, '飛ぶ 向き', 315, 602, 10.5, INK); A.text(c, sling ? '指と 反対' : '指と 同じ', 315, 618, 13, INK); }
-    speaker(); A.text(c, S.place(st.k).name + (streak ? '　れんぞく ' + streak : ''), 180, 15, 15, INK); // ゴミ箱の満タンまで。引っぱっている間は 取れる分が点めつする
+    speaker(); steps(); // ゴミ箱の満タンまで。引っぱっている間は 取れる分が点めつする
     const bar = (v, f, a, b, s) => { c.save(); A.cloth(c, A.rr(20, 28, 320, 26, 13), '#ecd3c6', { s: 0, h: 0 }); c.beginPath(); c.roundRect(22, 30, 316, 22, 11); c.clip(); c.fillStyle = f; c.fillRect(20, 28, 320 * v, 26); if (b > a) { c.fillStyle = Math.sin(T * 14) > -.2 ? HOT : '#ffb35c'; c.fillRect(20 + 320 * a, 28, 320 * (b - a), 26); } c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(20, 32, 320 * Math.max(v, b), 4); c.restore(); if (st.boss) for (let i = 1; i < st.boss.shells; i++) A.line(c, [[20 + 320 * i / st.boss.shells, 32], [20 + 320 * i / st.boss.shells, 50]], PAPER, 2); A.text(c, s, 180, 41.5, 15.5, PAPER, INK, 5); };
     if (st.boss) { const b = st.boss, hp = b.hp / b.max, hit = aimK ? aimK.dmg / b.max : 0; bar(hp, '#e85d7d', hp - hit, hit ? hp : 0, hit ? '大王の よろい あと ' + b.hp + ' → ' + (b.hp - aimK.dmg) : '大王の よろい あと ' + b.hp); return; }
-    const n0 = state === 'play' || state === 'end' ? S.need(st) : 0, add = aimK ? Math.min(1, aimK.sum / st.goal) : 0; bar(fill, n0 ? '#ff9a6b' : Math.sin(T * 30) > 0 ? PAPER : HOT, fill, add ? Math.min(1, fill + add) : 0, aimK && n0 ? 'あと ' + n0 + ' → ' + Math.max(0, n0 - aimK.sum) : n0 ? 'あと ' + n0 + 'こで 満タン' : '満タン！');
+    const n0 = /play|end|fly/.test(state) ? S.need(st) : 0, add = aimK ? Math.min(1, aimK.sum / st.goal) : 0; bar(fill, n0 ? '#ff9a6b' : Math.sin(T * 30) > 0 ? PAPER : HOT, fill, add ? Math.min(1, fill + add) : 0, aimK && n0 ? 'あと ' + n0 + ' → ' + Math.max(0, n0 - aimK.sum) : n0 ? 'あと ' + n0 + 'こで 満タン' : '満タン！');
   }
   // 止まるまでの輪: 満タン=投げた直後の勢い。短くなって 赤い所に入ったら もうすぐ止まる（赤い所は 輪の下地にいつも見える）
   const FULL = 1.3, tone = t => t < S.C.edge ? (Math.sin(T * 22) > -.2 ? '#f0374f' : '#ffb7bd') : t < .8 ? '#ffb52e' : '#3fc47c';
