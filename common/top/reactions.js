@@ -74,8 +74,31 @@ function ball(c, x, y, r, n) {
 function say(c, s, x, y, a) { if (a <= 0) return; const g = c.g; g.save(); g.globalAlpha *= a; g.font = `900 11px ${MARU}`; const w = g.measureText(s).width + 15; c.box(x - w / 2, y - 10, w, 20, 9, "#fff"); c.poly([[x - 3, y + 9], [x + 4, y + 9], [x, y + 15]], "#fff"); c.text(s, x, y + .5, 11, "#4d2f6b"); g.restore(); }
 const rows = (c, x, y, w, h, n, f) => { const d = w / n; for (let i = 0; i < n; i++) c.cut(x + i * d, y, d + (i < n - 1 ? .8 : 0), h, x + i * d, y + f(x + (i + .5) * d)); };
 
+// ひっぱり！ゴミばこーん: ゴミ箱の通り道 [進み, x, y]（右の壁→下→左上とはね返る）と、飛びこむごみ [x, y, 絵, 吸われる時]
+const POI = [[.27, 126, 127], [.38, 277, 112], [.47, 228, 138], [.58, 176, 126]], poiAt = p => { let i = 0; while (i < 2 && p > POI[i + 1][0]) i++; const [a, x, y] = POI[i], [b, X, Y] = POI[i + 1], t = part(p, a, b); return [mix(x, X, t), mix(y, Y, t)]; };
+const POIG = [...Array(34)].map((_, i) => { const x = 201 + (i * 37 % 97), y = 100 + (i * 23 % 49); let t = .28; while (t < .56 && Math.hypot(poiAt(t)[0] - x, poiAt(t)[1] - y) > 30) t += .005; return [x, y, i % 7 === 3 ? 9 : 4 + i % 5, t + (t >= .56 ? i * .003 : 0)]; });
+
 /* ---- 作品ごとの反応 ---- [長さ(秒), 描く関数]。終わりは自動でサムネへ溶けてもどる */
 const REACT = {
+  // 引っぱって「ばこーん！」。壁ではね返りながら ごみを吸いこみ、床が「ピッカピカ！」になる
+  poi: [3, (c, p) => {
+    const g = c.g, U = c.under, hh = U.height / 2, floor = n => g.drawImage(U, 0, n * hh, U.width, hh, ...c.at), pull = out(part(p, .03, .2)), fly = part(p, .27, .58), end = part(p, .56, .7), [fx, fy] = poiAt(p);
+    const x = fly ? fx : mix(168, 126, pull), y = fly ? fy : mix(123, 127, pull), big = back(part(p, .6, .72)), K = 1.25 + .12 * big, j = 2.4 * shake(part(p, .27, .36), 9);
+    c.clip(() => {
+      c.img(j); g.save(); g.translate(j, 0); g.save(); g.beginPath(); g.rect(0, 80.5, 196, 77); g.clip(); floor(0); g.restore();
+      if (fly) { g.save(); g.beginPath(); for (let t = .27; t < Math.min(p, .58); t += .008) { const [a, b] = poiAt(t); g.moveTo(a + 30, b); g.arc(a, b, 30, 0, TAU); } if (end) { g.moveTo(x + 320 * end, y); g.arc(x, y, 320 * end, 0, TAU); } g.clip(); floor(1); g.restore(); }
+      if (pull && !fly) { const L = [[x, y], [277, 112], [228, 138]].map(([a, b], i) => i < pull * 3 ? [a, b] : null).filter(Boolean); if (L.length > 1) { c.line(L, "#5b3a35", 5); c.line(L, "#fffaf0", 3.2); g.save(); g.setLineDash([5, 7]); g.lineDashOffset = -p * 90; c.line(L, "#e8604c", 3.2); g.restore(); } }
+      for (const [a, b, n, t] of POIG) { const q = part(p, t, t + .1); if (q > 0 && q < 1) c.sp(n, mix(a, x, q * q), mix(b, y - 14, q * q), .72 * (1 - .5 * q), { rot: q * 4 }); }
+      if (fly && fly < 1) for (let i = 5; i > 0; i--) { const t = p - i * .012; if (t > .27) { const [a, b] = poiAt(t); g.save(); g.globalAlpha *= .1 * (6 - i); c.circle(a, b, 25 - i * 2, "#ffe98f"); g.restore(); } }
+      for (const [t, a, b] of POI.slice(0, 3)) { const r = part(p, t, t + .1); if (r) c.ring(a + (t > .3 && t < .4 ? 20 : 0), b, 8 + 34 * out(r), "#ffd23f", 5 * (1 - r) + .1, 1 - r); }
+      if (end) c.ring(x, y, 150 * out(end), "#fffaf0", 7 * (1 - end) + .1, 1 - end);
+      g.restore();
+    });
+    const sq = fly && fly < 1 ? .1 : -.13 * pull * (1 - fly) + .16 * shake(part(p, .58, .78), 5), hop = end === 1 ? 5 * Math.abs(Math.sin((p - .7) * 20)) * (1 - part(p, .82, .92)) : 0;
+    c.sp(!pull ? 0 : !fly ? 1 : fly < 1 ? 2 : 3, x + (!fly && pull === 1 ? Math.sin(p * 260) * .8 : 0), y - hop, K, { rot: fly && fly < 1 ? .3 * (p < .38 ? 1 : -1) : .3 * (1 - pull) * (1 - fly), sx: 1 + sq, sy: 1 - sq });
+    if (fly) c.text("ばこーん！", 74, 104, 23, "#ffd23f", "#d13a62", { sc: back(part(p, .27, .34)) * (1 - part(p, .52, .57)), rot: -.07 });
+    if (end) { c.text("ピッカピカ！", 76, 122, 21, "#ffd23f", "#d13a62", { sc: back(part(p, .62, .72)), rot: -.05 }); c.burst(12, x, y - 6, part(p, .62, .9), 74, (a, b, i, k) => c.star(a, b, 3 + 4 * k, i % 2 ? "#fffaf0" : "#ffd23f", 0, .32, 4)); for (let i = 0; i < 7; i++) { const t = (p * 5 + i * .37) % 1; c.star(222 + i * 31 % 70, 98 + i * 23 % 52, 5 * hill(t) * part(p, .66, .74), "#fffaf0", 0, .28, 4); } }
+  }],
   // 突進したイノシシが、もう1頭とごっつん。+100 で、寝る
   yoketene: [2.2, (c, p) => {
     c.img(); c.plate(); const q = part(p, .04, .34), hit = part(p, .34, .62), x = q < 1 ? -34 + 196 * q : 162 - 7 * out(hit), z = part(p, .55, .95);
